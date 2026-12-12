@@ -87,6 +87,10 @@ alter table mesas       enable row level security;
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on ubicaciones, piezas, mesas to authenticated;
 
+-- La copia de seguridad diaria (clave secreta → rol service_role) solo necesita leer
+grant usage on schema public to service_role;
+grant select on ubicaciones, piezas, mesas, inspiraciones, deseos to service_role;
+
 create policy "usuarios con cuenta" on ubicaciones for all to authenticated using (true) with check (true);
 create policy "usuarios con cuenta" on piezas      for all to authenticated using (true) with check (true);
 create policy "usuarios con cuenta" on mesas       for all to authenticated using (true) with check (true);
