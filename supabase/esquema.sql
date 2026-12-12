@@ -43,6 +43,10 @@ alter table ubicaciones enable row level security;
 alter table piezas      enable row level security;
 alter table mesas       enable row level security;
 
+-- Permisos de la Data API: solo para usuarios con sesión iniciada (nada para anónimos).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on ubicaciones, piezas, mesas to authenticated;
+
 create policy "usuarios con cuenta" on ubicaciones for all to authenticated using (true) with check (true);
 create policy "usuarios con cuenta" on piezas      for all to authenticated using (true) with check (true);
 create policy "usuarios con cuenta" on mesas       for all to authenticated using (true) with check (true);
