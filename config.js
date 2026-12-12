@@ -5,6 +5,7 @@
 //  Cópialos de Supabase > Project Settings > API.
 // =====================================================================
 export const CONFIG = {
-  SUPABASE_URL: '',       // ej. 'https://abcdefgh.supabase.co'
-  SUPABASE_ANON_KEY: '',  // la clave "anon public" (es segura de publicar)
+  SUPABASE_URL: 'https://wawnsifqfvxjgbrpzeas.supabase.co',
+  // Clave pública "publishable": es segura de publicar (los datos los protege el inicio de sesión).
+  SUPABASE_ANON_KEY: 'sb_publishable__-qljFPozzxo48V9H1JVAQ_BoOKkgQk',
 };
