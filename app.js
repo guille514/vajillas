@@ -122,18 +122,33 @@ async function crearBackend() {
 //  Estado
 // =====================================================================
 let backend, sesion = null;
-const estado = { ubicaciones: [], piezas: [], mesas: [], inspiraciones: [] };
+const estado = { ubicaciones: [], piezas: [], mesas: [], inspiraciones: [], porRevisar: [] };
+let ultimaDecision = null;  // para «Deshacer» en la revisión de Instagram
 const filtro = { texto: '', tipo: null, textoSelector: '', mesas: 'todas' };
 let borrador = null;      // formulario en edición
 let rutaAnterior = null;
 
 async function cargar() {
-  Object.assign(estado, await backend.cargarTodo());
+  const datos = await backend.cargarTodo();
+  const todas = datos.mesas;
+  datos.mesas = todas.filter(m => !m.revision);
+  datos.porRevisar = todas.filter(m => m.revision === 'pendiente');
+  Object.assign(estado, datos);
   ordenar();
+  estado.porRevisar.sort((a, b) => (b.relevancia || 0) - (a.relevancia || 0) || (b.fecha || '').localeCompare(a.fecha || ''));
+  limpiarDescartadas(todas.filter(m => m.revision === 'descartada'));
 }
 function ordenar() {
   estado.ubicaciones.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   estado.mesas.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+}
+// Las publicaciones marcadas «No es una mesa» se borran del todo (con sus fotos) pasados 2 días
+async function limpiarDescartadas(lista) {
+  const limite = new Date(Date.now() - 2 * 864e5).toISOString();
+  for (const m of lista.filter(m => (m.updated_at || '') < limite)) {
+    try { await backend.borrarFotos(m.fotos || []); await backend.borrar('mesas', m.id); }
+    catch (e) { console.warn('No se pudo limpiar', e); return; }
+  }
 }
 const pieza = id => estado.piezas.find(p => p.id === id);
 const mesa = id => estado.mesas.find(m => m.id === id);
@@ -384,6 +399,9 @@ function vistaMesas() {
   return `<div class="pagina">
     ${cabecera('Mis mesas')}
     <p class="subtitulo">Cada mesa que montas, con sus fotos y lo que usaste.</p>
+    ${estado.porRevisar.length ? `<a class="aviso-revisar" href="#/revisar">
+      <span class="ico">📥</span><span><b>${plural(estado.porRevisar.length, 'publicación', 'publicaciones')} de Instagram por revisar</b><br>
+      Toca aquí para decidir cuáles son mesas ›</span></a>` : ''}
     <a class="btn" href="#/mesa/nueva">＋ Apuntar una mesa</a>
     ${estado.mesas.length ? `<div class="chips">${opciones.map(([k, t]) =>
       `<button class="chip ${filtro.mesas === k ? 'sel' : ''}" data-accion="filtrar-mesas" data-v="${k}">${t}</button>`).join('')}</div>` : ''}
@@ -507,6 +525,32 @@ function vistaLugar(id) {
     ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p)).join('')}</div>` : ''}
     ${id === 'ninguno' ? '' : `<div class="botonera"><button class="btn peligro" data-accion="borrar-lugar" data-id="${id}">Borrar este lugar</button></div>`}
   </div>${navegacion('lugares')}`;
+}
+
+// ---------- Revisión de publicaciones importadas de Instagram ----------
+function vistaRevisar() {
+  const m = estado.porRevisar[0];
+  const deshacer = ultimaDecision ? `<button class="btn peligro" style="color:var(--accent)" data-accion="revisar-deshacer">↶ Deshacer la anterior</button>` : '';
+  if (!m) return `<div class="pagina">
+    ${cabecera('Revisar Instagram', { volver: true })}
+    <div class="vacio"><div class="ico">🎉</div><b>¡Terminado!</b><br>Ya has revisado todas tus publicaciones.<br>Las mesas están en «Mis mesas».</div>
+    <div class="botonera"><a class="btn" href="#/mesas">Ver mis mesas</a>${deshacer}</div>
+  </div>${navegacion('mesas')}`;
+  return `<div class="pagina">
+    ${cabecera('¿Es una mesa?', { volver: true })}
+    <p class="subtitulo">${plural(estado.porRevisar.length, 'publicación', 'publicaciones')} por revisar · publicada el ${fechaLarga(m.fecha)}</p>
+    ${galeria(m.fotos, '📷')}
+    ${m.notas ? `<div class="pie-foto notas">${esc(m.notas)}</div>` : ''}
+    <div class="campo"><label for="f-rev-titulo">Nombre de la mesa <span class="ayuda">— cámbialo si quieres</span></label>
+      <input class="entrada" id="f-rev-titulo" value="${esc(m.titulo)}" autocapitalize="sentences"></div>
+    <div class="botonera">
+      <button class="btn" data-accion="revisar-si">✓ Sí, es una mesa</button>
+      <button class="btn secundario" data-accion="revisar-si" data-piezas="1">✓ Sí, y apuntar qué piezas usé</button>
+      <button class="btn secundario" data-accion="revisar-no">✗ No es una mesa</button>
+      <button class="btn peligro" style="color:var(--muted)" data-accion="revisar-luego">Decidir más tarde</button>
+      ${deshacer}
+    </div>
+  </div>${navegacion('mesas')}`;
 }
 
 // ---------- Ideas ----------
@@ -659,6 +703,7 @@ function pintar() {
     else if (a === 'mesa' && b === 'nueva') html = vistaFormMesa(null);
     else if (a === 'mesa' && c === 'editar') html = vistaFormMesa(b);
     else if (a === 'mesa') html = vistaMesa(b);
+    else if (a === 'revisar') html = vistaRevisar();
     else if (a === 'ideas') html = vistaIdeas();
     else if (a === 'inspiracion' && b === 'nueva') html = vistaFormInspiracion(null);
     else if (a === 'inspiracion' && c === 'editar') html = vistaFormInspiracion(b);
@@ -765,6 +810,36 @@ const acciones = {
     borrador = null;
     aviso('Guardado ✓');
     location.replace('#/mesa/' + guardada.id);
+  }),
+  'revisar-si': el => guardar(el, async () => {
+    const m = estado.porRevisar[0];
+    const titulo = document.getElementById('f-rev-titulo').value.trim() || m.titulo;
+    const guardada = await backend.guardar('mesas', { id: m.id, revision: null, titulo, updated_at: new Date().toISOString() });
+    estado.porRevisar.shift();
+    reemplazar(estado.mesas, guardada); ordenar();
+    ultimaDecision = { id: m.id, titulo: m.titulo };
+    aviso('Guardada en tus mesas ✓');
+    if (el.dataset.piezas) { ir(`#/mesa/${m.id}/editar`); return; }
+    pintar(); window.scrollTo(0, 0);
+  }),
+  'revisar-no': el => guardar(el, async () => {
+    const m = estado.porRevisar[0];
+    await backend.guardar('mesas', { id: m.id, revision: 'descartada', updated_at: new Date().toISOString() });
+    estado.porRevisar.shift();
+    ultimaDecision = { id: m.id, titulo: m.titulo };
+    pintar(); window.scrollTo(0, 0);
+  }),
+  'revisar-luego': () => {
+    estado.porRevisar.push(estado.porRevisar.shift());
+    pintar(); window.scrollTo(0, 0);
+  },
+  'revisar-deshacer': el => guardar(el, async () => {
+    const { id, titulo } = ultimaDecision;
+    const fila = await backend.guardar('mesas', { id, revision: 'pendiente', titulo, updated_at: new Date().toISOString() });
+    estado.mesas = estado.mesas.filter(x => x.id !== id);
+    estado.porRevisar.unshift(fila);
+    ultimaDecision = null;
+    pintar(); window.scrollTo(0, 0);
   }),
   'marcar-publicada': el => {
     borrador.publicada = el.dataset.v === 'si';

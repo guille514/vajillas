@@ -42,6 +42,12 @@ create table if not exists mesas (
 alter table mesas add column if not exists publicada_at date;
 alter table mesas add column if not exists instagram_url text;
 
+-- Importación de publicaciones antiguas de Instagram
+-- revision: null = mesa normal · 'pendiente' = importada, por revisar · 'descartada' = no era una mesa (se limpia sola)
+alter table mesas add column if not exists revision text check (revision in ('pendiente', 'descartada'));
+alter table mesas add column if not exists relevancia integer not null default 0;
+alter table mesas add column if not exists origen_id text unique;
+
 -- Tablero de inspiración (fotos de mesas que le gustan)
 create table if not exists inspiraciones (
   id          uuid primary key default gen_random_uuid(),
