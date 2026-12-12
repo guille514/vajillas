@@ -1,0 +1,784 @@
+import { CONFIG } from './config.js';
+
+// =====================================================================
+//  Catálogos
+// =====================================================================
+const TIPOS = [
+  ['Vajilla completa', '🍽️'], ['Platos llanos', '🍽️'], ['Platos hondos', '🥣'], ['Platos de postre', '🍰'],
+  ['Bajoplatos', '⭕'], ['Fuentes y bandejas', '🫕'], ['Soperas', '🍲'], ['Tazas y café', '☕'],
+  ['Copas', '🍷'], ['Vasos', '🥛'], ['Cubertería', '🍴'], ['Mantelerías', '🧺'],
+  ['Servilletas', '🧻'], ['Servilleteros', '💍'], ['Centros de mesa', '💐'], ['Velas y candelabros', '🕯️'],
+  ['Jarras', '🫖'], ['Otros', '✨'],
+];
+const EMOJI_TIPO = Object.fromEntries(TIPOS);
+const COLORES = [
+  ['Blanco', '#ffffff'], ['Crema', '#f3e9d2'], ['Azul', '#2f5d9e'], ['Verde', '#4a7c59'],
+  ['Rojo', '#b3261e'], ['Rosa', '#e8a0b4'], ['Amarillo', '#e9c46a'], ['Naranja', '#e07a3f'],
+  ['Morado', '#7b4e9b'], ['Marrón', '#7a5232'], ['Negro', '#1f1f1f'], ['Gris', '#9a9a9a'],
+  ['Dorado', 'linear-gradient(135deg,#f6e27a,#b8860b)'], ['Plateado', 'linear-gradient(135deg,#f2f2f2,#9ea3a8)'],
+  ['Transparente', 'linear-gradient(135deg,#ffffff,#dbe8ee)'], ['Multicolor', 'conic-gradient(#e63946,#f4a261,#e9c46a,#2a9d8f,#457b9d,#e63946)'],
+];
+const FONDO_COLOR = Object.fromEntries(COLORES);
+
+// =====================================================================
+//  Almacenamiento: Supabase (real) o navegador (modo prueba)
+// =====================================================================
+function backendSupabase(sb) {
+  const cacheUrls = new Map();
+  const comprobar = ({ data, error }) => { if (error) throw error; return data; };
+  return {
+    demo: false,
+    async sesion() { return (await sb.auth.getSession()).data.session; },
+    async entrar(email, clave) { comprobar(await sb.auth.signInWithPassword({ email, password: clave })); },
+    async salir() { await sb.auth.signOut(); },
+    async cargarTodo() {
+      const [ubicaciones, piezas, mesas] = await Promise.all([
+        sb.from('ubicaciones').select('*').order('nombre'),
+        sb.from('piezas').select('*').order('created_at', { ascending: false }),
+        sb.from('mesas').select('*').order('fecha', { ascending: false, nullsFirst: false }),
+      ].map(p => p.then(comprobar)));
+      return { ubicaciones, piezas, mesas };
+    },
+    async guardar(tabla, fila) {
+      const { id, ...datos } = fila;
+      const q = id ? sb.from(tabla).update(datos).eq('id', id) : sb.from(tabla).insert(datos);
+      return comprobar(await q.select().single());
+    },
+    async borrar(tabla, id) { comprobar(await sb.from(tabla).delete().eq('id', id)); },
+    async subirFoto(blob) {
+      const ruta = `${new Date().getFullYear()}/${crypto.randomUUID()}.jpg`;
+      comprobar(await sb.storage.from('fotos').upload(ruta, blob, { contentType: 'image/jpeg' }));
+      return ruta;
+    },
+    async borrarFotos(rutas) { if (rutas.length) await sb.storage.from('fotos').remove(rutas); },
+    async urlsFotos(rutas) {
+      const faltan = [...new Set(rutas)].filter(r => !cacheUrls.has(r));
+      if (faltan.length) {
+        const datos = comprobar(await sb.storage.from('fotos').createSignedUrls(faltan, 60 * 60 * 24));
+        datos.forEach(d => d.signedUrl && cacheUrls.set(d.path, d.signedUrl));
+      }
+      return Object.fromEntries(rutas.map(r => [r, cacheUrls.get(r)]));
+    },
+  };
+}
+
+function backendLocal() {
+  const CLAVE = 'vajillas-demo';
+  const id = () => crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random());
+  let db = JSON.parse(localStorage.getItem(CLAVE) || 'null');
+  if (!db) {
+    const u = [{ id: id(), nombre: 'Aparador del comedor' }, { id: id(), nombre: 'Vitrina del salón' }, { id: id(), nombre: 'Armario de la despensa' }];
+    const p = [
+      { id: id(), nombre: 'Vajilla de La Cartuja azul', tipo: 'Vajilla completa', marca: 'La Cartuja de Sevilla', cantidad: 12, colores: ['Blanco', 'Azul'], ubicacion_id: u[0].id, notas: 'Herencia de la abuela', fotos: [] },
+      { id: id(), nombre: 'Copas de cristal tallado', tipo: 'Copas', marca: '', cantidad: 8, colores: ['Transparente'], ubicacion_id: u[1].id, notas: '', fotos: [] },
+      { id: id(), nombre: 'Mantel de lino verde', tipo: 'Mantelerías', marca: '', cantidad: 1, colores: ['Verde'], ubicacion_id: u[2].id, notas: 'Para mesa de 8', fotos: [] },
+    ];
+    const m = [{ id: id(), titulo: 'Comida de Navidad', fecha: '2025-12-25', invitados: 'Toda la familia', notas: '', fotos: [], pieza_ids: [p[0].id, p[1].id, p[2].id] }];
+    db = { ubicaciones: u, piezas: p, mesas: m };
+  }
+  const persistir = () => localStorage.setItem(CLAVE, JSON.stringify(db));
+  persistir();
+  return {
+    demo: true,
+    async sesion() { return { demo: true }; },
+    async entrar() {}, async salir() {},
+    async cargarTodo() { return structuredClone(db); },
+    async guardar(tabla, fila) {
+      const ahora = new Date().toISOString();
+      const lista = db[tabla];
+      const i = fila.id ? lista.findIndex(x => x.id === fila.id) : -1;
+      const nueva = i >= 0 ? { ...lista[i], ...fila } : { ...fila, id: id(), created_at: ahora };
+      if (i >= 0) lista[i] = nueva; else lista.unshift(nueva);
+      persistir();
+      return structuredClone(nueva);
+    },
+    async borrar(tabla, idFila) { db[tabla] = db[tabla].filter(x => x.id !== idFila); persistir(); },
+    async subirFoto(blob) {
+      const dataUrl = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+      const ruta = 'local/' + id();
+      try { localStorage.setItem('vajillas-foto-' + ruta, dataUrl); }
+      catch { throw new Error('En el modo prueba ya no caben más fotos en este navegador.'); }
+      return ruta;
+    },
+    async borrarFotos(rutas) { rutas.forEach(r => localStorage.removeItem('vajillas-foto-' + r)); },
+    async urlsFotos(rutas) { return Object.fromEntries(rutas.map(r => [r, localStorage.getItem('vajillas-foto-' + r)])); },
+  };
+}
+
+async function crearBackend() {
+  if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    return backendSupabase(createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true },
+    }));
+  }
+  return backendLocal();
+}
+
+// =====================================================================
+//  Estado
+// =====================================================================
+let backend, sesion = null;
+const estado = { ubicaciones: [], piezas: [], mesas: [] };
+const filtro = { texto: '', tipo: null, textoSelector: '' };
+let borrador = null;      // formulario en edición
+let rutaAnterior = null;
+
+async function cargar() {
+  Object.assign(estado, await backend.cargarTodo());
+  ordenar();
+}
+function ordenar() {
+  estado.ubicaciones.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  estado.mesas.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+}
+const pieza = id => estado.piezas.find(p => p.id === id);
+const mesa = id => estado.mesas.find(m => m.id === id);
+const ubicacion = id => estado.ubicaciones.find(u => u.id === id);
+const mesasDePieza = id => estado.mesas.filter(m => (m.pieza_ids || []).includes(id));
+
+// =====================================================================
+//  Utilidades
+// =====================================================================
+const $app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const normal = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const fechaLarga = f => f ? new Date(f + 'T00:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Sin fecha';
+const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const emojiDe = p => EMOJI_TIPO[p?.tipo] || '🍽️';
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+function aviso(texto) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = texto;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+function fallo(e) {
+  console.error(e);
+  alert('Algo no ha ido bien: ' + (e?.message || e) + '\n\nComprueba que tienes internet e inténtalo otra vez.');
+}
+
+async function comprimir(file, max = 1600, calidad = 0.8) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(ok, 'image/jpeg', calidad));
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// Las <img data-foto="ruta"> se rellenan después de pintar la pantalla
+async function cargarFotos(raiz) {
+  const imgs = [...raiz.querySelectorAll('img[data-foto]')];
+  if (!imgs.length) return;
+  try {
+    const urls = await backend.urlsFotos(imgs.map(i => i.dataset.foto));
+    imgs.forEach(i => { if (urls[i.dataset.foto]) i.src = urls[i.dataset.foto]; });
+  } catch (e) { console.warn('No se pudieron cargar las fotos', e); }
+}
+
+// =====================================================================
+//  Piezas de interfaz
+// =====================================================================
+function cabecera(titulo, { volver = false, derecha = '' } = {}) {
+  return `<div class="cabecera">
+    ${volver ? `<button class="volver" data-accion="volver">‹ Atrás</button>` : ''}
+    ${volver ? '<div style="flex:1"></div>' : `<h1>${esc(titulo)}</h1>`}
+    ${derecha}
+  </div>${volver && titulo ? `<h1 class="titulo-detalle">${esc(titulo)}</h1>` : ''}`;
+}
+
+function navegacion(activa) {
+  const enlaces = [['#/', 'coleccion', '🍽️', 'Colección'], ['#/mesas', 'mesas', '🕯️', 'Mesas'], ['#/lugares', 'lugares', '🏠', 'Lugares']];
+  return `<nav class="nav">${enlaces.map(([h, k, i, t]) =>
+    `<a href="${h}" class="${activa === k ? 'activo' : ''}"><span class="ico">${i}</span>${t}</a>`).join('')}</nav>`;
+}
+
+function fotoOEmoji(ruta, emoji) {
+  return ruta ? `<img data-foto="${esc(ruta)}" alt="" loading="lazy">` : emoji;
+}
+
+function tarjetaPieza(p, { seleccionable = false, sel = false } = {}) {
+  const lugar = ubicacion(p.ubicacion_id);
+  return `<button class="tarjeta ${sel ? 'sel' : ''}" data-accion="${seleccionable ? 'selector-marcar' : 'ir'}" data-id="${p.id}" data-href="#/pieza/${p.id}">
+    <div class="foto">${fotoOEmoji(p.fotos?.[0], emojiDe(p))}</div>
+    ${seleccionable ? '<span class="check">✓</span>' : ''}
+    <div class="txt">
+      <div class="nombre">${esc(p.nombre)}</div>
+      <div class="meta">${p.cantidad > 1 ? p.cantidad + ' · ' : ''}${esc(lugar?.nombre || p.tipo || '')}</div>
+    </div>
+  </button>`;
+}
+
+function filtrarPiezas(texto, tipo) {
+  const q = normal(texto).trim();
+  return estado.piezas.filter(p => {
+    if (tipo && p.tipo !== tipo) return false;
+    if (!q) return true;
+    const todo = normal([p.nombre, p.tipo, p.marca, p.notas, (p.colores || []).join(' '), ubicacion(p.ubicacion_id)?.nombre].join(' '));
+    return q.split(/\s+/).every(palabra => todo.includes(palabra));
+  });
+}
+
+// =====================================================================
+//  Pantallas
+// =====================================================================
+function vistaAcceso(error = '') {
+  return `<div class="acceso">
+    <div class="logo">🍽️</div>
+    <h1>Mis Vajillas</h1>
+    <p>Entra con tu correo y contraseña.<br>Solo tendrás que hacerlo una vez.</p>
+    <form id="formAcceso">
+      <div class="campo"><label for="email">Correo</label>
+        <input class="entrada" id="email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" required></div>
+      <div class="campo"><label for="clave">Contraseña</label>
+        <input class="entrada" id="clave" type="password" autocomplete="current-password" required></div>
+      ${error ? `<div class="error">${esc(error)}</div>` : ''}
+      <div class="botonera"><button class="btn" type="submit">Entrar</button></div>
+    </form>
+  </div>`;
+}
+
+function vistaColeccion() {
+  const tiposUsados = TIPOS.map(t => t[0]).filter(t => estado.piezas.some(p => p.tipo === t));
+  return `<div class="pagina">
+    ${cabecera('Mi colección')}
+    <p class="subtitulo">${plural(estado.piezas.length, 'pieza', 'piezas')}</p>
+    <a class="btn" href="#/pieza/nueva">＋ Añadir una pieza</a>
+    <div style="height:14px"></div>
+    <input class="buscador" id="buscar" type="search" placeholder="Buscar: azul, copas, Cartuja…" value="${esc(filtro.texto)}" autocomplete="off">
+    ${tiposUsados.length > 1 ? `<div class="chips">
+      <button class="chip ${!filtro.tipo ? 'sel' : ''}" data-accion="filtrar-tipo" data-v="">Todo</button>
+      ${tiposUsados.map(t => `<button class="chip ${filtro.tipo === t ? 'sel' : ''}" data-accion="filtrar-tipo" data-v="${esc(t)}">${EMOJI_TIPO[t]} ${esc(t)}</button>`).join('')}
+    </div>` : ''}
+    <div id="resultados">${resultadosColeccion()}</div>
+  </div>${navegacion('coleccion')}`;
+}
+function resultadosColeccion() {
+  if (!estado.piezas.length) return `<div class="vacio"><div class="ico">🍽️</div>Aún no hay nada.<br>Pulsa <b>Añadir una pieza</b> para empezar.</div>`;
+  const lista = filtrarPiezas(filtro.texto, filtro.tipo);
+  if (!lista.length) return `<div class="vacio"><div class="ico">🔍</div>No hay nada que coincida.</div>`;
+  return `<div class="rejilla">${lista.map(p => tarjetaPieza(p)).join('')}</div>`;
+}
+
+function vistaPieza(id) {
+  const p = pieza(id);
+  if (!p) return noEncontrado();
+  const lugar = ubicacion(p.ubicacion_id);
+  const usos = mesasDePieza(id);
+  const colores = (p.colores || []).map(c => `<span class="chip" style="min-height:36px;padding:4px 12px"><span class="punto" style="background:${FONDO_COLOR[c] || '#ccc'}"></span>${esc(c)}</span>`).join(' ');
+  return `<div class="pagina">
+    ${cabecera('', { volver: true, derecha: `<a class="btn secundario pequeno" href="#/pieza/${id}/editar">Editar</a>` })}
+    ${galeria(p.fotos, emojiDe(p))}
+    <h1 class="titulo-detalle">${esc(p.nombre)}</h1>
+    <div class="datos">
+      ${p.tipo ? dato('Tipo', `${emojiDe(p)} ${esc(p.tipo)}`) : ''}
+      ${dato('Cantidad', plural(p.cantidad || 1, 'unidad', 'unidades'))}
+      ${p.marca ? dato('Marca', esc(p.marca)) : ''}
+      ${colores ? dato('Colores', `<div class="chips envolver">${colores}</div>`) : ''}
+      ${dato('Dónde está', lugar ? `<a href="#/lugar/${lugar.id}">${esc(lugar.nombre)}</a>` : '<span style="color:var(--muted)">Sin indicar</span>')}
+      ${p.notas ? dato('Notas', `<div class="notas">${esc(p.notas)}</div>`) : ''}
+    </div>
+    <h2 class="seccion">En sus mesas</h2>
+    <p class="subtitulo">${usos.length ? `Usada ${usos.length === 1 ? 'una vez' : usos.length + ' veces'} · la última, ${fechaLarga(usos[0].fecha)}` : 'Todavía no la has usado en ninguna mesa.'}</p>
+    <div class="lista">${usos.map(filaMesa).join('')}</div>
+    <div class="botonera"><button class="btn peligro" data-accion="borrar-pieza" data-id="${id}">Borrar esta pieza</button></div>
+  </div>${navegacion('coleccion')}`;
+}
+const dato = (et, val) => `<div class="dato"><div class="et">${et}</div><div class="val">${val}</div></div>`;
+function galeria(fotos, emoji) {
+  if (!fotos?.length) return `<div class="galeria"><div class="sin-foto">${emoji}</div></div>`;
+  return `<div class="galeria ${fotos.length === 1 ? 'una' : ''}">${fotos.map(f => `<img data-foto="${esc(f)}" data-accion="ver-foto" alt="">`).join('')}</div>`;
+}
+
+function vistaFormPieza(id) {
+  const p = id ? pieza(id) : null;
+  if (id && !p) return noEncontrado();
+  if (!borrador || borrador.clave !== 'pieza:' + (id || 'nueva')) {
+    borrador = {
+      clave: 'pieza:' + (id || 'nueva'), id: p?.id,
+      nombre: p?.nombre || '', tipo: p?.tipo || '', marca: p?.marca || '', cantidad: p?.cantidad || 1,
+      colores: [...(p?.colores || [])], ubicacion_id: p?.ubicacion_id || '', notas: p?.notas || '',
+      fotos: (p?.fotos || []).map(ruta => ({ ruta })), fotosQuitadas: [],
+    };
+  }
+  const b = borrador;
+  return `<div class="pagina sin-nav">
+    ${cabecera(id ? 'Editar pieza' : 'Nueva pieza', { volver: true })}
+    <div class="campo"><span class="et">Fotos</span><div class="fotos-editor" id="fotosEditor">${editorFotos()}</div></div>
+    <div class="campo"><label for="f-nombre">Nombre <span class="ayuda">— cómo la llamas tú</span></label>
+      <input class="entrada" id="f-nombre" data-campo="nombre" value="${esc(b.nombre)}" placeholder="Ej.: Vajilla de flores de la abuela" autocapitalize="sentences"></div>
+    <div class="campo"><span class="et">¿Qué es?</span><div class="chips envolver" id="tipos">
+      ${TIPOS.map(([t, e]) => `<button class="chip ${b.tipo === t ? 'sel' : ''}" data-accion="elegir-tipo" data-v="${esc(t)}">${e} ${esc(t)}</button>`).join('')}
+    </div></div>
+    <div class="campo"><span class="et">¿Cuántas hay?</span><div class="contador">
+      <button data-accion="cantidad" data-v="-1" aria-label="Una menos">−</button>
+      <span class="num" id="cantidad">${b.cantidad}</span>
+      <button data-accion="cantidad" data-v="1" aria-label="Una más">＋</button>
+    </div></div>
+    <div class="campo"><label for="f-lugar">¿Dónde está guardada?</label>
+      <select class="entrada" id="f-lugar" data-campo="ubicacion_id">${opcionesLugar(b.ubicacion_id)}</select></div>
+    <div class="campo"><span class="et">Colores</span><div class="chips envolver" id="colores">
+      ${COLORES.map(([c, f]) => `<button class="chip ${b.colores.includes(c) ? 'sel' : ''}" data-accion="elegir-color" data-v="${esc(c)}"><span class="punto" style="background:${f}"></span>${esc(c)}</button>`).join('')}
+    </div></div>
+    <div class="campo"><label for="f-marca">Marca o procedencia <span class="ayuda">(opcional)</span></label>
+      <input class="entrada" id="f-marca" data-campo="marca" value="${esc(b.marca)}" placeholder="Ej.: Sargadelos, regalo de boda…"></div>
+    <div class="campo"><label for="f-notas">Notas <span class="ayuda">(opcional)</span></label>
+      <textarea class="entrada" id="f-notas" data-campo="notas" placeholder="Historia, piezas rotas, dónde se compró…">${esc(b.notas)}</textarea></div>
+    <div class="botonera">
+      <button class="btn" data-accion="guardar-pieza">Guardar</button>
+      <button class="btn secundario" data-accion="volver">Cancelar</button>
+    </div>
+  </div>`;
+}
+function opcionesLugar(sel) {
+  return `<option value="">— Sin indicar —</option>
+    ${estado.ubicaciones.map(u => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${esc(u.nombre)}</option>`).join('')}
+    <option value="__nuevo">＋ Añadir un lugar nuevo…</option>`;
+}
+function editorFotos() {
+  const b = borrador;
+  return b.fotos.map((f, i) => `<div class="thumb">
+      <img ${f.blob ? `src="${f.url}"` : `data-foto="${esc(f.ruta)}"`} alt="">
+      <button data-accion="quitar-foto" data-i="${i}" aria-label="Quitar foto">✕</button>
+    </div>`).join('') +
+    `<label class="thumb anadir ${b.fotos.length ? '' : 'grande'}">
+      <input type="file" accept="image/*" multiple hidden id="entradaFoto">
+      <span><span class="ico">📷</span>${b.fotos.length ? 'Otra foto' : 'Hacer o elegir una foto'}</span>
+    </label>`;
+}
+
+function filaMesa(m) {
+  const portada = m.fotos?.[0] || (m.pieza_ids || []).map(pieza).find(p => p?.fotos?.length)?.fotos[0];
+  const n = (m.pieza_ids || []).filter(pieza).length;
+  return `<a class="fila" href="#/mesa/${m.id}">
+    <div class="miniatura">${fotoOEmoji(portada, '🕯️')}</div>
+    <div class="txt"><div class="nombre">${esc(m.titulo)}</div>
+      <div class="meta">${fechaLarga(m.fecha)}${n ? ' · ' + plural(n, 'pieza', 'piezas') : ''}</div></div>
+    <div class="flecha">›</div>
+  </a>`;
+}
+
+function vistaMesas() {
+  return `<div class="pagina">
+    ${cabecera('Mis mesas')}
+    <p class="subtitulo">Cada mesa que montas, con sus fotos y lo que usaste.</p>
+    <a class="btn" href="#/mesa/nueva">＋ Apuntar una mesa</a>
+    ${estado.mesas.length ? `<div class="lista">${estado.mesas.map(filaMesa).join('')}</div>`
+      : `<div class="vacio"><div class="ico">🕯️</div>Aún no has apuntado ninguna mesa.</div>`}
+  </div>${navegacion('mesas')}`;
+}
+
+function vistaMesa(id) {
+  const m = mesa(id);
+  if (!m) return noEncontrado();
+  const piezas = (m.pieza_ids || []).map(pieza).filter(Boolean);
+  return `<div class="pagina">
+    ${cabecera('', { volver: true, derecha: `<a class="btn secundario pequeno" href="#/mesa/${id}/editar">Editar</a>` })}
+    ${galeria(m.fotos, '🕯️')}
+    <h1 class="titulo-detalle">${esc(m.titulo)}</h1>
+    <div class="datos">
+      ${dato('Fecha', fechaLarga(m.fecha))}
+      ${m.invitados ? dato('Invitados', esc(m.invitados)) : ''}
+      ${m.notas ? dato('Notas', `<div class="notas">${esc(m.notas)}</div>`) : ''}
+    </div>
+    <h2 class="seccion">Lo que usaste</h2>
+    ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p)).join('')}</div>`
+      : `<p class="subtitulo">No has indicado piezas. Pulsa <b>Editar</b> para añadirlas.</p>`}
+    <div class="botonera"><button class="btn peligro" data-accion="borrar-mesa" data-id="${id}">Borrar esta mesa</button></div>
+  </div>${navegacion('mesas')}`;
+}
+
+function vistaFormMesa(id) {
+  const m = id ? mesa(id) : null;
+  if (id && !m) return noEncontrado();
+  if (!borrador || borrador.clave !== 'mesa:' + (id || 'nueva')) {
+    borrador = {
+      clave: 'mesa:' + (id || 'nueva'), id: m?.id,
+      titulo: m?.titulo || '', fecha: m?.fecha || hoy(), invitados: m?.invitados || '', notas: m?.notas || '',
+      pieza_ids: [...(m?.pieza_ids || [])].filter(pieza),
+      fotos: (m?.fotos || []).map(ruta => ({ ruta })), fotosQuitadas: [],
+    };
+  }
+  const b = borrador;
+  return `<div class="pagina sin-nav">
+    ${cabecera(id ? 'Editar mesa' : 'Nueva mesa', { volver: true })}
+    <div class="campo"><span class="et">Fotos de la mesa</span><div class="fotos-editor" id="fotosEditor">${editorFotos()}</div></div>
+    <div class="campo"><label for="f-titulo">¿Qué celebrabais?</label>
+      <input class="entrada" id="f-titulo" data-campo="titulo" value="${esc(b.titulo)}" placeholder="Ej.: Cena de Nochebuena" autocapitalize="sentences"></div>
+    <div class="campo"><label for="f-fecha">Fecha</label>
+      <input class="entrada" id="f-fecha" type="date" data-campo="fecha" value="${esc(b.fecha)}"></div>
+    <div class="campo"><span class="et">¿Qué piezas usaste?</span><div id="piezasMesa">${piezasDeBorrador()}</div></div>
+    <div class="campo"><label for="f-invitados">¿Quién vino? <span class="ayuda">(opcional)</span></label>
+      <input class="entrada" id="f-invitados" data-campo="invitados" value="${esc(b.invitados)}" placeholder="Para no repetir con los mismos invitados"></div>
+    <div class="campo"><label for="f-notas">Notas <span class="ayuda">(opcional)</span></label>
+      <textarea class="entrada" id="f-notas" data-campo="notas" placeholder="Menú, flores, ideas para la próxima vez…">${esc(b.notas)}</textarea></div>
+    <div class="botonera">
+      <button class="btn" data-accion="guardar-mesa">Guardar</button>
+      <button class="btn secundario" data-accion="volver">Cancelar</button>
+    </div>
+  </div>`;
+}
+function piezasDeBorrador() {
+  const ps = borrador.pieza_ids.map(pieza).filter(Boolean);
+  return `${ps.length ? `<div class="mini-rejilla">${ps.map(p => `<div class="thumb">
+      ${p.fotos?.[0] ? `<img data-foto="${esc(p.fotos[0])}" alt="">` : `<span class="emoji">${emojiDe(p)}</span>`}
+      <button data-accion="quitar-pieza-mesa" data-id="${p.id}" aria-label="Quitar ${esc(p.nombre)}">✕</button>
+    </div>`).join('')}</div>` : ''}
+    <button class="btn secundario" data-accion="abrir-selector">${ps.length ? `Cambiar piezas (${ps.length})` : '＋ Elegir de mi colección'}</button>`;
+}
+
+function vistaLugares() {
+  const sinLugar = estado.piezas.filter(p => !ubicacion(p.ubicacion_id)).length;
+  return `<div class="pagina">
+    ${cabecera('Lugares')}
+    <p class="subtitulo">Dónde guardas cada cosa.</p>
+    <button class="btn" data-accion="nuevo-lugar">＋ Añadir un lugar</button>
+    <div class="lista">
+      ${estado.ubicaciones.map(u => {
+        const n = estado.piezas.filter(p => p.ubicacion_id === u.id).length;
+        return `<a class="fila simple" href="#/lugar/${u.id}"><div class="txt"><div class="nombre">🏠 ${esc(u.nombre)}</div>
+          <div class="meta">${plural(n, 'pieza', 'piezas')}</div></div><div class="flecha">›</div></a>`;
+      }).join('')}
+      ${sinLugar ? `<a class="fila simple" href="#/lugar/ninguno"><div class="txt"><div class="nombre">❓ Sin lugar indicado</div>
+        <div class="meta">${plural(sinLugar, 'pieza', 'piezas')}</div></div><div class="flecha">›</div></a>` : ''}
+    </div>
+    ${!estado.ubicaciones.length ? `<div class="vacio"><div class="ico">🏠</div>Añade los muebles, armarios o cajas<br>donde guardas tus cosas.</div>` : ''}
+    <div class="botonera" style="margin-top:48px">
+      ${backend.demo ? '' : `<button class="btn peligro" data-accion="salir">Cerrar sesión</button>`}
+    </div>
+  </div>${navegacion('lugares')}`;
+}
+
+function vistaLugar(id) {
+  const u = id === 'ninguno' ? { id: 'ninguno', nombre: 'Sin lugar indicado' } : ubicacion(id);
+  if (!u) return noEncontrado();
+  const piezas = estado.piezas.filter(p => id === 'ninguno' ? !ubicacion(p.ubicacion_id) : p.ubicacion_id === id);
+  return `<div class="pagina">
+    ${cabecera(u.nombre, { volver: true, derecha: id === 'ninguno' ? '' : `<button class="btn secundario pequeno" data-accion="renombrar-lugar" data-id="${id}">Cambiar nombre</button>` })}
+    <p class="subtitulo">${plural(piezas.length, 'pieza guardada aquí', 'piezas guardadas aquí')}</p>
+    ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p)).join('')}</div>` : ''}
+    ${id === 'ninguno' ? '' : `<div class="botonera"><button class="btn peligro" data-accion="borrar-lugar" data-id="${id}">Borrar este lugar</button></div>`}
+  </div>${navegacion('lugares')}`;
+}
+
+const noEncontrado = () => `<div class="pagina">${cabecera('', { volver: true })}<div class="vacio"><div class="ico">🤷</div>Esto ya no existe.</div></div>${navegacion('')}`;
+
+// =====================================================================
+//  Selector de piezas (pantalla completa encima del formulario de mesa)
+// =====================================================================
+function abrirSelector() {
+  filtro.textoSelector = '';
+  const capa = document.createElement('div');
+  capa.className = 'capa'; capa.id = 'selector';
+  capa.innerHTML = `<div class="pagina sin-nav" style="padding-bottom:0">
+      <div class="cabecera"><h1>Elige las piezas</h1></div>
+      <p class="subtitulo">Toca las que usaste en esta mesa.</p>
+      <input class="buscador" id="buscarSelector" type="search" placeholder="Buscar…" autocomplete="off">
+      <div id="resultadosSelector">${resultadosSelector()}</div>
+    </div>
+    <div class="pie"><button class="btn" data-accion="cerrar-selector" id="listoSelector">${textoListo()}</button></div>`;
+  document.body.appendChild(capa);
+  document.body.style.overflow = 'hidden';
+  cargarFotos(capa);
+}
+const textoListo = () => `Listo${borrador.pieza_ids.length ? ` · ${plural(borrador.pieza_ids.length, 'pieza', 'piezas')}` : ''}`;
+function resultadosSelector() {
+  if (!estado.piezas.length) return `<div class="vacio">Primero añade piezas a tu colección.</div>`;
+  const lista = filtrarPiezas(filtro.textoSelector, null);
+  return `<div class="rejilla">${lista.map(p => tarjetaPieza(p, { seleccionable: true, sel: borrador.pieza_ids.includes(p.id) })).join('')}</div>`;
+}
+function cerrarSelector() {
+  document.getElementById('selector')?.remove();
+  document.body.style.overflow = '';
+  const cont = document.getElementById('piezasMesa');
+  if (cont) { cont.innerHTML = piezasDeBorrador(); cargarFotos(cont); }
+}
+
+function verFoto(src) {
+  const v = document.createElement('div');
+  v.className = 'visor';
+  v.innerHTML = `<img src="${esc(src)}" alt=""><button aria-label="Cerrar">✕</button>`;
+  v.addEventListener('click', () => v.remove());
+  document.body.appendChild(v);
+}
+
+// =====================================================================
+//  Rutas y pintado
+// =====================================================================
+function pintar() {
+  const ruta = location.hash.replace(/^#/, '') || '/';
+  const partes = ruta.split('/').filter(Boolean);
+  const esForm = partes.at(-1) === 'editar' || partes[1] === 'nueva';
+  if (!esForm) borrador = null;
+  document.getElementById('selector')?.remove();
+  document.querySelector('.visor')?.remove();
+  document.body.style.overflow = '';
+
+  let html;
+  if (!sesion) html = vistaAcceso();
+  else {
+    const [a, b, c] = partes;
+    if (!a) html = vistaColeccion();
+    else if (a === 'pieza' && b === 'nueva') html = vistaFormPieza(null);
+    else if (a === 'pieza' && c === 'editar') html = vistaFormPieza(b);
+    else if (a === 'pieza') html = vistaPieza(b);
+    else if (a === 'mesas') html = vistaMesas();
+    else if (a === 'mesa' && b === 'nueva') html = vistaFormMesa(null);
+    else if (a === 'mesa' && c === 'editar') html = vistaFormMesa(b);
+    else if (a === 'mesa') html = vistaMesa(b);
+    else if (a === 'lugares') html = vistaLugares();
+    else if (a === 'lugar') html = vistaLugar(b);
+    else html = noEncontrado();
+  }
+  $app.innerHTML = (backend?.demo && sesion ? `<div class="aviso-demo">Modo prueba · los datos solo se guardan en este navegador</div>` : '') + html;
+  if (ruta !== rutaAnterior) window.scrollTo(0, 0);
+  rutaAnterior = ruta;
+  cargarFotos($app);
+}
+
+const ir = h => { location.hash = h; };
+
+// =====================================================================
+//  Acciones (un único escuchador para toda la app)
+// =====================================================================
+const acciones = {
+  ir: el => ir(el.dataset.href),
+  volver: () => (history.length > 1 ? history.back() : ir('#/')),
+  'filtrar-tipo': el => {
+    filtro.tipo = el.dataset.v || null;
+    document.querySelectorAll('[data-accion="filtrar-tipo"]').forEach(c => c.classList.toggle('sel', (c.dataset.v || null) === filtro.tipo));
+    refrescarResultados();
+  },
+  'ver-foto': el => el.src && verFoto(el.src),
+
+  'elegir-tipo': el => {
+    borrador.tipo = borrador.tipo === el.dataset.v ? '' : el.dataset.v;
+    document.querySelectorAll('#tipos .chip').forEach(c => c.classList.toggle('sel', c.dataset.v === borrador.tipo));
+  },
+  'elegir-color': el => {
+    const c = el.dataset.v, i = borrador.colores.indexOf(c);
+    i >= 0 ? borrador.colores.splice(i, 1) : borrador.colores.push(c);
+    el.classList.toggle('sel', i < 0);
+  },
+  cantidad: el => {
+    borrador.cantidad = Math.max(1, borrador.cantidad + Number(el.dataset.v));
+    document.getElementById('cantidad').textContent = borrador.cantidad;
+  },
+  'quitar-foto': el => {
+    const [f] = borrador.fotos.splice(Number(el.dataset.i), 1);
+    if (f.ruta) borrador.fotosQuitadas.push(f.ruta);
+    if (f.url) URL.revokeObjectURL(f.url);
+    refrescarFotos();
+  },
+
+  'guardar-pieza': el => guardar(el, async () => {
+    const b = borrador;
+    const rutas = await subirFotosBorrador();
+    const fila = {
+      nombre: b.nombre.trim() || b.tipo || 'Sin nombre', tipo: b.tipo || null, marca: b.marca.trim() || null,
+      cantidad: b.cantidad, colores: b.colores, ubicacion_id: b.ubicacion_id || null, notas: b.notas.trim() || null,
+      fotos: rutas, updated_at: new Date().toISOString(),
+    };
+    if (b.id) fila.id = b.id;
+    const guardada = await backend.guardar('piezas', fila);
+    await backend.borrarFotos(b.fotosQuitadas).catch(() => {});
+    reemplazar(estado.piezas, guardada);
+    borrador = null;
+    aviso('Guardado ✓');
+    location.replace('#/pieza/' + guardada.id);
+  }),
+  'borrar-pieza': async el => {
+    const p = pieza(el.dataset.id);
+    if (!confirm(`¿Seguro que quieres borrar «${p.nombre}»? No se puede deshacer.`)) return;
+    try {
+      await backend.borrar('piezas', p.id);
+      await backend.borrarFotos(p.fotos || []).catch(() => {});
+      estado.piezas = estado.piezas.filter(x => x.id !== p.id);
+      aviso('Borrada');
+      history.back();
+    } catch (e) { fallo(e); }
+  },
+
+  'abrir-selector': abrirSelector,
+  'cerrar-selector': cerrarSelector,
+  'selector-marcar': el => {
+    const id = el.dataset.id, i = borrador.pieza_ids.indexOf(id);
+    i >= 0 ? borrador.pieza_ids.splice(i, 1) : borrador.pieza_ids.push(id);
+    el.classList.toggle('sel', i < 0);
+    document.getElementById('listoSelector').textContent = textoListo();
+  },
+  'quitar-pieza-mesa': el => {
+    borrador.pieza_ids = borrador.pieza_ids.filter(x => x !== el.dataset.id);
+    const cont = document.getElementById('piezasMesa');
+    cont.innerHTML = piezasDeBorrador(); cargarFotos(cont);
+  },
+  'guardar-mesa': el => guardar(el, async () => {
+    const b = borrador;
+    const rutas = await subirFotosBorrador();
+    const fila = {
+      titulo: b.titulo.trim() || 'Mesa sin título', fecha: b.fecha || null, invitados: b.invitados.trim() || null,
+      notas: b.notas.trim() || null, fotos: rutas, pieza_ids: b.pieza_ids, updated_at: new Date().toISOString(),
+    };
+    if (b.id) fila.id = b.id;
+    const guardada = await backend.guardar('mesas', fila);
+    await backend.borrarFotos(b.fotosQuitadas).catch(() => {});
+    reemplazar(estado.mesas, guardada); ordenar();
+    borrador = null;
+    aviso('Guardado ✓');
+    location.replace('#/mesa/' + guardada.id);
+  }),
+  'borrar-mesa': async el => {
+    const m = mesa(el.dataset.id);
+    if (!confirm(`¿Seguro que quieres borrar la mesa «${m.titulo}»? Las piezas no se borran.`)) return;
+    try {
+      await backend.borrar('mesas', m.id);
+      await backend.borrarFotos(m.fotos || []).catch(() => {});
+      estado.mesas = estado.mesas.filter(x => x.id !== m.id);
+      aviso('Borrada');
+      history.back();
+    } catch (e) { fallo(e); }
+  },
+
+  'nuevo-lugar': async () => { if (await crearLugar()) pintar(); },
+  'renombrar-lugar': async el => {
+    const u = ubicacion(el.dataset.id);
+    const nombre = prompt('Nuevo nombre del lugar:', u.nombre)?.trim();
+    if (!nombre || nombre === u.nombre) return;
+    try { reemplazar(estado.ubicaciones, await backend.guardar('ubicaciones', { id: u.id, nombre })); ordenar(); pintar(); }
+    catch (e) { fallo(e); }
+  },
+  'borrar-lugar': async el => {
+    const u = ubicacion(el.dataset.id);
+    const n = estado.piezas.filter(p => p.ubicacion_id === u.id).length;
+    if (!confirm(`¿Borrar el lugar «${u.nombre}»?${n ? `\n\nLas ${n} piezas que hay aquí NO se borran; quedarán «sin lugar indicado».` : ''}`)) return;
+    try {
+      await backend.borrar('ubicaciones', u.id);
+      estado.ubicaciones = estado.ubicaciones.filter(x => x.id !== u.id);
+      estado.piezas.forEach(p => { if (p.ubicacion_id === u.id) p.ubicacion_id = null; });
+      history.back();
+    } catch (e) { fallo(e); }
+  },
+  salir: async () => {
+    if (!confirm('¿Cerrar sesión? Tendrás que volver a escribir tu correo y contraseña.')) return;
+    await backend.salir(); sesion = null; ir('#/'); pintar();
+  },
+};
+
+async function guardar(boton, trabajo) {
+  if (boton.disabled) return;
+  boton.disabled = true; const texto = boton.textContent; boton.textContent = 'Guardando…';
+  try { await trabajo(); }
+  catch (e) { fallo(e); boton.disabled = false; boton.textContent = texto; }
+}
+async function subirFotosBorrador() {
+  const rutas = [];
+  for (const f of borrador.fotos) {
+    if (f.blob) { f.ruta = await backend.subirFoto(f.blob); URL.revokeObjectURL(f.url); delete f.blob; }
+    rutas.push(f.ruta);
+  }
+  return rutas;
+}
+function reemplazar(lista, fila) {
+  const i = lista.findIndex(x => x.id === fila.id);
+  if (i >= 0) lista[i] = fila; else lista.unshift(fila);
+}
+async function crearLugar() {
+  const nombre = prompt('¿Cómo se llama el lugar?\nEj.: «Aparador del comedor – cajón 2»')?.trim();
+  if (!nombre) return null;
+  try { const u = await backend.guardar('ubicaciones', { nombre }); estado.ubicaciones.push(u); ordenar(); return u; }
+  catch (e) { fallo(e); return null; }
+}
+function refrescarResultados() {
+  const cont = document.getElementById('resultados');
+  if (cont) { cont.innerHTML = resultadosColeccion(); cargarFotos(cont); }
+}
+function refrescarFotos() {
+  const cont = document.getElementById('fotosEditor');
+  cont.innerHTML = editorFotos(); cargarFotos(cont);
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-accion]');
+  if (!el || !acciones[el.dataset.accion]) return;
+  e.preventDefault();
+  acciones[el.dataset.accion](el);
+});
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.campo && borrador) borrador[t.dataset.campo] = t.value;
+  if (t.id === 'buscar') { filtro.texto = t.value; refrescarResultados(); }
+  if (t.id === 'buscarSelector') {
+    filtro.textoSelector = t.value;
+    const cont = document.getElementById('resultadosSelector');
+    cont.innerHTML = resultadosSelector(); cargarFotos(cont);
+  }
+});
+
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'f-lugar' && t.value === '__nuevo') {
+    const u = await crearLugar();
+    borrador.ubicacion_id = u?.id || '';
+    t.innerHTML = opcionesLugar(borrador.ubicacion_id);
+    t.value = borrador.ubicacion_id;
+  }
+  if (t.id === 'entradaFoto' && t.files.length) {
+    const archivos = [...t.files];
+    const etiqueta = t.closest('label');
+    etiqueta.querySelector('span').innerHTML = '<span class="ico">⏳</span>Preparando…';
+    try {
+      for (const f of archivos) {
+        const blob = await comprimir(f);
+        borrador.fotos.push({ blob, url: URL.createObjectURL(blob) });
+      }
+    } catch (err) { fallo(new Error('No se pudo leer la foto.')); }
+    refrescarFotos();
+  }
+});
+
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'formAcceso') return;
+  e.preventDefault();
+  const boton = e.target.querySelector('button');
+  boton.disabled = true; boton.textContent = 'Entrando…';
+  try {
+    await backend.entrar(document.getElementById('email').value.trim(), document.getElementById('clave').value);
+    sesion = await backend.sesion();
+    await cargar();
+    pintar();
+  } catch (err) {
+    $app.innerHTML = vistaAcceso(/invalid/i.test(err.message) ? 'Correo o contraseña incorrectos.' : 'No se pudo entrar: ' + err.message);
+  }
+});
+
+// Al volver a la app, traer cambios hechos desde otro dispositivo
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !sesion || borrador || document.getElementById('selector')) return;
+  try { await cargar(); pintar(); } catch { /* sin conexión: seguimos con lo que hay */ }
+});
+
+window.addEventListener('hashchange', pintar);
+
+// =====================================================================
+//  Arranque
+// =====================================================================
+(async function iniciar() {
+  try {
+    backend = await crearBackend();
+    sesion = await backend.sesion();
+    if (sesion) await cargar();
+    pintar();
+  } catch (e) {
+    console.error(e);
+    $app.innerHTML = `<div class="acceso"><div class="logo">📶</div><h1>Sin conexión</h1>
+      <p>No se ha podido abrir tu colección. Comprueba que tienes internet.</p>
+      <button class="btn" onclick="location.reload()">Volver a intentarlo</button></div>`;
+  }
+})();

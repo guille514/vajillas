@@ -1,0 +1,57 @@
+-- =====================================================================
+--  Vajillas de Cruz · Esquema de base de datos para Supabase
+--  Pégalo entero en Supabase > SQL Editor > New query y pulsa "Run".
+-- =====================================================================
+
+-- Lugares donde se guardan las cosas (casa, mueble, balda, caja...)
+create table if not exists ubicaciones (
+  id          uuid primary key default gen_random_uuid(),
+  nombre      text not null,
+  created_at  timestamptz not null default now()
+);
+
+-- Cada pieza o juego de la colección
+create table if not exists piezas (
+  id            uuid primary key default gen_random_uuid(),
+  nombre        text not null,
+  tipo          text,
+  marca         text,
+  cantidad      integer not null default 1,
+  colores       text[] not null default '{}',
+  ubicacion_id  uuid references ubicaciones(id) on delete set null,
+  notas         text,
+  fotos         text[] not null default '{}',
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
+-- Cada mesa montada: cuándo, para qué, con quién y qué piezas se usaron
+create table if not exists mesas (
+  id          uuid primary key default gen_random_uuid(),
+  titulo      text not null,
+  fecha       date,
+  invitados   text,
+  notas       text,
+  fotos       text[] not null default '{}',
+  pieza_ids   uuid[] not null default '{}',
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+-- Seguridad: solo las personas con cuenta (tu madre y tú) pueden leer y escribir.
+alter table ubicaciones enable row level security;
+alter table piezas      enable row level security;
+alter table mesas       enable row level security;
+
+create policy "usuarios con cuenta" on ubicaciones for all to authenticated using (true) with check (true);
+create policy "usuarios con cuenta" on piezas      for all to authenticated using (true) with check (true);
+create policy "usuarios con cuenta" on mesas       for all to authenticated using (true) with check (true);
+
+-- Almacén privado de fotos
+insert into storage.buckets (id, name, public)
+values ('fotos', 'fotos', false)
+on conflict (id) do nothing;
+
+create policy "fotos: usuarios con cuenta"
+  on storage.objects for all to authenticated
+  using (bucket_id = 'fotos') with check (bucket_id = 'fotos');
