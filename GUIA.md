@@ -101,5 +101,9 @@ Para actualizar la app más adelante basta con `git add .`, `git commit -m "..."
   `python -m http.server 8765` y abrir <http://localhost:8765>.
 - Las fotos se reducen en el propio iPhone a 1600 px antes de subirse (unos 200–400 KB cada una). El plan gratis de Supabase da 1 GB de fotos (≈ 3.000 fotos) y 500 MB de base de datos.
 - **Aviso del plan gratuito:** Supabase pausa los proyectos gratuitos tras 7 días **sin ningún uso**. Si tu madre la usa con regularidad no pasa nada; si se pausa, se reactiva con un clic desde el panel de Supabase sin perder datos.
-- Copia de seguridad extra: en Supabase, **Table Editor** → cada tabla → **Export to CSV**.
+- **Copia de seguridad automática:** cada día a las 14:00 (o en cuanto se encienda el ordenador, si estaba apagado) se guardan los datos y todas las fotos en `OneDrive\Copias Mis Vajillas`. De paso, esto mantiene activo el proyecto de Supabase. La primera vez hay que iniciar sesión una sola vez:
+  ```powershell
+  python herramientas/copia_seguridad.py --entrar
+  ```
+  Las fechas y resultados quedan en `registro.txt`. Si algo falla, aparece `ULTIMO_ERROR.txt` en esa carpeta. La tarea programada se llama *Mis Vajillas - copia de seguridad*.
 - Los iconos se regeneran con `python herramientas/generar_iconos.py .`

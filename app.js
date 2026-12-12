@@ -32,13 +32,14 @@ function backendSupabase(sb) {
     async entrar(email, clave) { comprobar(await sb.auth.signInWithPassword({ email, password: clave })); },
     async salir() { await sb.auth.signOut(); },
     async cargarTodo() {
-      const [ubicaciones, piezas, mesas, inspiraciones] = await Promise.all([
+      const [ubicaciones, piezas, mesas, inspiraciones, deseos] = await Promise.all([
         sb.from('ubicaciones').select('*').order('nombre'),
         sb.from('piezas').select('*').order('created_at', { ascending: false }),
         sb.from('mesas').select('*').order('fecha', { ascending: false, nullsFirst: false }),
         sb.from('inspiraciones').select('*').order('created_at', { ascending: false }),
+        sb.from('deseos').select('*').order('created_at', { ascending: false }),
       ].map(p => p.then(comprobar)));
-      return { ubicaciones, piezas, mesas, inspiraciones };
+      return { ubicaciones, piezas, mesas, inspiraciones, deseos };
     },
     async guardar(tabla, fila) {
       const { id, ...datos } = fila;
@@ -78,6 +79,7 @@ function backendLocal() {
     db = { ubicaciones: u, piezas: p, mesas: m };
   }
   db.inspiraciones ||= [];
+  db.deseos ||= [];
   const persistir = () => localStorage.setItem(CLAVE, JSON.stringify(db));
   persistir();
   return {
@@ -122,9 +124,9 @@ async function crearBackend() {
 //  Estado
 // =====================================================================
 let backend, sesion = null;
-const estado = { ubicaciones: [], piezas: [], mesas: [], inspiraciones: [], porRevisar: [] };
+const estado = { ubicaciones: [], piezas: [], mesas: [], inspiraciones: [], deseos: [], porRevisar: [] };
 let ultimaDecision = null;  // para «Deshacer» en la revisión de Instagram
-const filtro = { texto: '', tipo: null, textoSelector: '', mesas: 'todas' };
+const filtro = { texto: '', tipo: null, textoSelector: '', mesas: 'todas', textoMesas: '' };
 let borrador = null;      // formulario en edición
 let rutaAnterior = null;
 
@@ -154,6 +156,22 @@ const pieza = id => estado.piezas.find(p => p.id === id);
 const mesa = id => estado.mesas.find(m => m.id === id);
 const ubicacion = id => estado.ubicaciones.find(u => u.id === id);
 const inspiracion = id => estado.inspiraciones.find(i => i.id === id);
+const deseo = id => estado.deseos.find(d => d.id === id);
+// Una mesa es «próxima» si es de un día futuro, o de hoy y aún sin fotos
+const esProxima = m => !!m.fecha && (m.fecha > hoy() || (m.fecha === hoy() && !(m.fotos || []).length));
+const diasHasta = f => Math.round((new Date(f + 'T00:00:00') - new Date(hoy() + 'T00:00:00')) / 864e5);
+// Tipos de pieza de los que hace falta una por comensal
+const POR_PERSONA = new Set(['Vajilla completa', 'Platos llanos', 'Platos hondos', 'Platos de postre', 'Bajoplatos',
+  'Tazas y café', 'Copas', 'Vasos', 'Cubertería', 'Servilletas', 'Servilleteros']);
+function faltasPara(piezaIds, comensales) {
+  if (!comensales) return [];
+  return piezaIds.map(pieza).filter(p => p && POR_PERSONA.has(p.tipo) && (p.cantidad || 1) < comensales);
+}
+function avisoFaltas(piezaIds, comensales) {
+  const faltas = faltasPara(piezaIds, comensales);
+  return faltas.length ? `<div class="alerta">⚠️ <b>Puede que no tengas suficiente para ${comensales}:</b><ul>
+    ${faltas.map(p => `<li>${esc(p.nombre)}: tienes ${p.cantidad || 1}</li>`).join('')}</ul></div>` : '';
+}
 const mesasDePieza = id => estado.mesas.filter(m => (m.pieza_ids || []).includes(id));
 
 // =====================================================================
@@ -312,6 +330,12 @@ function vistaPieza(id) {
       ${dato('Dónde está', lugar ? `<a href="#/lugar/${lugar.id}">${esc(lugar.nombre)}</a>` : '<span style="color:var(--muted)">Sin indicar</span>')}
       ${p.notas ? dato('Notas', `<div class="notas">${esc(p.notas)}</div>`) : ''}
     </div>
+    ${(() => {
+      const faltan = estado.deseos.filter(d => d.pieza_id === id);
+      return faltan.length ? `<h2 class="seccion">🛍️ Lo que te falta</h2><div class="lista">${faltan.map(filaDeseo).join('')}</div>
+        <div style="height:10px"></div><a class="btn secundario" href="#/deseo/nueva/${id}">＋ Apuntar algo más que falta</a>`
+        : `<div style="height:16px"></div><a class="btn secundario" href="#/deseo/nueva/${id}">🛍️ Apuntar algo que falta (rotas, para completar…)</a>`;
+    })()}
     <h2 class="seccion">En sus mesas</h2>
     <p class="subtitulo">${usos.length ? `Usada ${usos.length === 1 ? 'una vez' : usos.length + ' veces'} · la última, ${fechaLarga(usos[0].fecha)}` : 'Todavía no la has usado en ninguna mesa.'}</p>
     <div class="lista">${usos.map(filaMesa).join('')}</div>
@@ -388,83 +412,145 @@ function filaMesa(m) {
     <div class="miniatura">${fotoOEmoji(portada, '🕯️')}</div>
     <div class="txt"><div class="nombre">${esc(m.titulo)}</div>
       <div class="meta">${fechaLarga(m.fecha)}${n ? ' · ' + plural(n, 'pieza', 'piezas') : ''}</div>
-      ${m.publicada_at ? '<span class="sello publicada">📷 Publicada</span>' : '<span class="sello">Sin publicar</span>'}</div>
+      ${selloMesa(m)}</div>
     <div class="flecha">›</div>
   </a>`;
 }
+function selloMesa(m) {
+  if (esProxima(m)) {
+    const d = diasHasta(m.fecha);
+    return `<span class="sello proxima">📅 ${d <= 0 ? 'Hoy' : d === 1 ? 'Mañana' : `Dentro de ${d} días`}${m.comensales ? ` · ${m.comensales} comensales` : ''}</span>`;
+  }
+  return m.publicada_at ? '<span class="sello publicada">📷 Publicada</span>' : '<span class="sello">Sin publicar</span>';
+}
 
 function vistaMesas() {
-  const pendientes = estado.mesas.filter(m => !m.publicada_at).length;
-  const opciones = [['todas', `Todas (${estado.mesas.length})`], ['pendientes', `Sin publicar (${pendientes})`], ['publicadas', `Publicadas (${estado.mesas.length - pendientes})`]];
+  const montadas = estado.mesas.filter(m => !esProxima(m));
+  const pendientes = montadas.filter(m => !m.publicada_at).length;
+  const opciones = [['todas', `Todas (${montadas.length})`], ['pendientes', `Sin publicar (${pendientes})`], ['publicadas', `Publicadas (${montadas.length - pendientes})`]];
   return `<div class="pagina">
     ${cabecera('Mis mesas')}
     <p class="subtitulo">Cada mesa que montas, con sus fotos y lo que usaste.</p>
     ${estado.porRevisar.length ? `<a class="aviso-revisar" href="#/revisar">
       <span class="ico">📥</span><span><b>${plural(estado.porRevisar.length, 'publicación', 'publicaciones')} de Instagram por revisar</b><br>
       Toca aquí para decidir cuáles son mesas ›</span></a>` : ''}
-    <a class="btn" href="#/mesa/nueva">＋ Apuntar una mesa</a>
-    ${estado.mesas.length ? `<div class="chips">${opciones.map(([k, t]) =>
+    <div class="botonera" style="margin-top:0">
+      <a class="btn" href="#/mesa/nueva">＋ Apuntar una mesa que ya monté</a>
+      <a class="btn secundario" href="#/mesa/planificar">📅 Planificar una próxima mesa</a>
+    </div>
+    ${estado.mesas.length ? `<div style="height:14px"></div>
+      <input class="buscador" id="buscarMesas" type="search" placeholder="Buscar: Navidad, tía Carmen, Cartuja…" value="${esc(filtro.textoMesas)}" autocomplete="off">
+      <div class="chips">${opciones.map(([k, t]) =>
       `<button class="chip ${filtro.mesas === k ? 'sel' : ''}" data-accion="filtrar-mesas" data-v="${k}">${t}</button>`).join('')}</div>` : ''}
     <div id="listaMesas">${listaMesas()}</div>
   </div>${navegacion('mesas')}`;
 }
+function coincideMesa(m, texto) {
+  const todo = normal([m.titulo, m.invitados, m.notas, fechaLarga(m.fecha),
+    ...(m.pieza_ids || []).map(id => pieza(id)?.nombre)].join(' '));
+  return normal(texto).trim().split(/\s+/).every(palabra => todo.includes(palabra));
+}
 function listaMesas() {
   if (!estado.mesas.length) return `<div class="vacio"><div class="ico">🕯️</div>Aún no has apuntado ninguna mesa.</div>`;
-  const lista = estado.mesas.filter(m => filtro.mesas === 'todas' || (filtro.mesas === 'publicadas') === !!m.publicada_at);
-  if (!lista.length) return `<div class="vacio"><div class="ico">${filtro.mesas === 'pendientes' ? '🎉' : '📷'}</div>${filtro.mesas === 'pendientes' ? '¡Las tienes todas publicadas!' : 'Aún no has marcado ninguna como publicada.'}</div>`;
-  return `<div class="lista">${lista.map(filaMesa).join('')}</div>`;
+  const q = filtro.textoMesas.trim();
+  const porFiltro = m => filtro.mesas === 'todas' || (filtro.mesas === 'publicadas') === !!m.publicada_at;
+  let html = '';
+  if (q) {
+    const lista = estado.mesas.filter(m => coincideMesa(m, q) && porFiltro(m));
+    return lista.length ? `<div class="lista">${lista.map(filaMesa).join('')}</div>`
+      : `<div class="vacio"><div class="ico">🔍</div>No hay ninguna mesa que coincida.</div>`;
+  }
+  const proximas = estado.mesas.filter(esProxima).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  if (proximas.length) html += `<h2 class="seccion">📅 Próximas</h2><div class="lista">${proximas.map(filaMesa).join('')}</div>
+    <h2 class="seccion">🕯️ Montadas</h2>`;
+  const lista = estado.mesas.filter(m => !esProxima(m) && porFiltro(m));
+  if (!lista.length) return html + `<div class="vacio"><div class="ico">${filtro.mesas === 'pendientes' ? '🎉' : '📷'}</div>${filtro.mesas === 'pendientes' ? '¡Las tienes todas publicadas!' : filtro.mesas === 'publicadas' ? 'Aún no has marcado ninguna como publicada.' : 'Aún no has apuntado ninguna mesa montada.'}</div>`;
+  return html + `<div class="lista">${lista.map(filaMesa).join('')}</div>`;
 }
 const enlaceSeguro = url => /^https?:\/\//i.test(url || '') ? url : '';
+
+// Lista para el día de la mesa: qué sacar de cada armario (lo marcado se recuerda en este móvil)
+function listaParaSacar(m) {
+  const piezas = (m.pieza_ids || []).map(pieza).filter(Boolean);
+  if (!piezas.length) return '';
+  const hechos = new Set(JSON.parse(localStorage.getItem('sacar:' + m.id) || '[]'));
+  const grupos = {};
+  piezas.forEach(p => { const k = ubicacion(p.ubicacion_id)?.nombre || 'Sin lugar indicado'; (grupos[k] ||= []).push(p); });
+  const listos = piezas.filter(p => hechos.has(p.id)).length;
+  return `<h2 class="seccion">🧺 Lista para sacar</h2>
+    <p class="subtitulo">${listos === piezas.length ? '¡Todo listo! 🎉' : `Toca cada cosa al sacarla del armario · ${listos} de ${piezas.length}`}</p>
+    ${Object.entries(grupos).sort(([a], [b]) => a.localeCompare(b, 'es')).map(([lugar, ps]) => `<div class="grupo-sacar">
+      <div class="lugar">🏠 ${esc(lugar)}</div>
+      ${ps.map(p => `<button class="check-fila ${hechos.has(p.id) ? 'hecho' : ''}" data-accion="marcar-sacado" data-mesa="${m.id}" data-id="${p.id}">
+        <span class="caja">✓</span><span>${esc(p.nombre)}${p.cantidad > 1 ? ` <span class="ayuda">(${p.cantidad})</span>` : ''}</span></button>`).join('')}
+    </div>`).join('')}`;
+}
 
 function vistaMesa(id) {
   const m = mesa(id);
   if (!m) return noEncontrado();
   const piezas = (m.pieza_ids || []).map(pieza).filter(Boolean);
+  const futura = !!m.fecha && m.fecha >= hoy();
   return `<div class="pagina">
     ${cabecera('', { volver: true, derecha: `<a class="btn secundario pequeno" href="#/mesa/${id}/editar">Editar</a>` })}
-    ${galeria(m.fotos, '🕯️')}
+    ${galeria(m.fotos, futura ? '📅' : '🕯️')}
     <h1 class="titulo-detalle">${esc(m.titulo)}</h1>
+    ${esProxima(m) ? `<p style="margin-top:-6px">${selloMesa(m)}</p>` : ''}
     <div class="datos">
       ${dato('Fecha', fechaLarga(m.fecha))}
+      ${m.comensales ? dato('Comensales', m.comensales) : ''}
       ${m.invitados ? dato('Invitados', esc(m.invitados)) : ''}
-      ${dato('Instagram', m.publicada_at
+      ${esProxima(m) ? '' : dato('Instagram', m.publicada_at
         ? `📷 Publicada el ${fechaLarga(m.publicada_at)}${enlaceSeguro(m.instagram_url) ? `<br><a href="${esc(m.instagram_url)}" target="_blank" rel="noopener">Ver la publicación ›</a>` : ''}`
         : `<span style="color:var(--muted)">Sin publicar todavía</span>`)}
       ${m.notas ? dato('Notas', `<div class="notas">${esc(m.notas)}</div>`) : ''}
     </div>
-    <h2 class="seccion">Lo que usaste</h2>
+    ${futura ? avisoFaltas(m.pieza_ids || [], m.comensales) + listaParaSacar(m) : ''}
+    <h2 class="seccion">${futura ? 'Lo que vas a usar' : 'Lo que usaste'}</h2>
     ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p)).join('')}</div>`
       : `<p class="subtitulo">No has indicado piezas. Pulsa <b>Editar</b> para añadirlas.</p>`}
     <div class="botonera"><button class="btn peligro" data-accion="borrar-mesa" data-id="${id}">Borrar esta mesa</button></div>
   </div>${navegacion('mesas')}`;
 }
 
-function vistaFormMesa(id) {
+const sumarDias = (f, n) => { const d = new Date(f + 'T00:00:00'); d.setDate(d.getDate() + n); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+
+function vistaFormMesa(id, planificar = false) {
   const m = id ? mesa(id) : null;
   if (id && !m) return noEncontrado();
-  if (!borrador || borrador.clave !== 'mesa:' + (id || 'nueva')) {
+  const clave = 'mesa:' + (id || (planificar ? 'planificar' : 'nueva'));
+  if (!borrador || borrador.clave !== clave) {
     borrador = {
-      clave: 'mesa:' + (id || 'nueva'), id: m?.id,
-      titulo: m?.titulo || '', fecha: m?.fecha || hoy(), invitados: m?.invitados || '', notas: m?.notas || '',
+      clave, id: m?.id,
+      titulo: m?.titulo || '', fecha: m?.fecha || (planificar ? sumarDias(hoy(), 7) : hoy()),
+      invitados: m?.invitados || '', notas: m?.notas || '', comensales: m?.comensales || 0,
       pieza_ids: [...(m?.pieza_ids || [])].filter(pieza),
       publicada: !!m?.publicada_at, publicada_at: m?.publicada_at || '', instagram_url: m?.instagram_url || '',
       fotos: (m?.fotos || []).map(ruta => ({ ruta })), fotosQuitadas: [],
     };
   }
   const b = borrador;
+  const futura = planificar || (m && esProxima(m));
+  const fotos = `<div class="campo"><span class="et">Fotos de la mesa${futura ? ' <span class="ayuda">— añádelas cuando esté montada</span>' : ''}</span>
+    <div class="fotos-editor" id="fotosEditor">${editorFotos()}</div></div>`;
   return `<div class="pagina sin-nav">
-    ${cabecera(id ? 'Editar mesa' : 'Nueva mesa', { volver: true })}
-    <div class="campo"><span class="et">Fotos de la mesa</span><div class="fotos-editor" id="fotosEditor">${editorFotos()}</div></div>
-    <div class="campo"><label for="f-titulo">¿Qué celebrabais?</label>
+    ${cabecera(id ? 'Editar mesa' : planificar ? 'Planificar una mesa' : 'Nueva mesa', { volver: true })}
+    ${futura ? '' : fotos}
+    <div class="campo"><label for="f-titulo">${futura ? '¿Qué vais a celebrar?' : '¿Qué celebrabais?'}</label>
       <input class="entrada" id="f-titulo" data-campo="titulo" value="${esc(b.titulo)}" placeholder="Ej.: Cena de Nochebuena" autocapitalize="sentences"></div>
     <div class="campo"><label for="f-fecha">Fecha</label>
       <input class="entrada" id="f-fecha" type="date" data-campo="fecha" value="${esc(b.fecha)}"></div>
-    <div class="campo"><span class="et">¿Qué piezas usaste?</span><div id="piezasMesa">${piezasDeBorrador()}</div></div>
-    <div class="campo"><label for="f-invitados">¿Quién vino? <span class="ayuda">(opcional)</span></label>
+    <div class="campo"><span class="et">¿Cuántos ${futura ? 'seréis' : 'erais'} a la mesa?</span><div class="contador">
+      <button data-accion="comensales" data-v="-1" aria-label="Uno menos">−</button>
+      <span class="num" id="comensales">${b.comensales || '—'}</span>
+      <button data-accion="comensales" data-v="1" aria-label="Uno más">＋</button>
+    </div></div>
+    <div class="campo"><span class="et">${futura ? '¿Qué piezas vas a usar?' : '¿Qué piezas usaste?'}</span><div id="piezasMesa">${piezasDeBorrador()}</div></div>
+    <div class="campo"><label for="f-invitados">${futura ? '¿Quién viene?' : '¿Quién vino?'} <span class="ayuda">(opcional)</span></label>
       <input class="entrada" id="f-invitados" data-campo="invitados" value="${esc(b.invitados)}" placeholder="Para no repetir con los mismos invitados"></div>
     <div class="campo"><label for="f-notas">Notas <span class="ayuda">(opcional)</span></label>
       <textarea class="entrada" id="f-notas" data-campo="notas" placeholder="Menú, flores, ideas para la próxima vez…">${esc(b.notas)}</textarea></div>
-    <div class="campo"><span class="et">¿La has publicado en Instagram?</span><div id="bloqueInsta">${bloqueInstagram()}</div></div>
+    ${futura ? fotos : `<div class="campo"><span class="et">¿La has publicado en Instagram?</span><div id="bloqueInsta">${bloqueInstagram()}</div></div>`}
     <div class="botonera">
       <button class="btn" data-accion="guardar-mesa">Guardar</button>
       <button class="btn secundario" data-accion="volver">Cancelar</button>
@@ -486,7 +572,7 @@ function bloqueInstagram() {
 }
 function piezasDeBorrador() {
   const ps = borrador.pieza_ids.map(pieza).filter(Boolean);
-  return `${ps.length ? `<div class="mini-rejilla">${ps.map(p => `<div class="thumb">
+  return `${avisoFaltas(borrador.pieza_ids, borrador.comensales)}${ps.length ? `<div class="mini-rejilla">${ps.map(p => `<div class="thumb">
       ${p.fotos?.[0] ? `<img data-foto="${esc(p.fotos[0])}" alt="">` : `<span class="emoji">${emojiDe(p)}</span>`}
       <button data-accion="quitar-pieza-mesa" data-id="${p.id}" aria-label="Quitar ${esc(p.nombre)}">✕</button>
     </div>`).join('')}</div>` : ''}
@@ -579,6 +665,10 @@ function vistaIdeas() {
   return `<div class="pagina">
     ${cabecera('Ideas')}
     <p class="subtitulo">Inspiración para tus próximas mesas.</p>
+    <h2 class="seccion">🛍️ Lo que busco</h2>
+    <p class="subtitulo">${estado.deseos.length ? 'Míralo cuando vayas a un mercadillo o a una tienda.' : 'Apunta lo que te falta o lo que te gustaría encontrar.'}</p>
+    ${estado.deseos.length ? `<div class="lista" style="margin-bottom:12px">${estado.deseos.map(filaDeseo).join('')}</div>` : ''}
+    <a class="btn secundario" href="#/deseo/nueva">＋ Apuntar algo que busco</a>
     ${recuerdos.length ? `<h2 class="seccion">📅 Tal día como hoy</h2>
       <p class="subtitulo">Mesas que montaste por estas fechas otros años.</p>
       <div class="lista">${recuerdos.map(filaMesa).join('')}</div>` : ''}
@@ -595,6 +685,49 @@ function vistaIdeas() {
     <a class="btn secundario" href="#/inspiracion/nueva">＋ Guardar una inspiración</a>
     ${estado.inspiraciones.length ? `<div class="rejilla">${estado.inspiraciones.map(tarjetaInspiracion).join('')}</div>` : ''}
   </div>${navegacion('ideas')}`;
+}
+function filaDeseo(d) {
+  const p = pieza(d.pieza_id);
+  const foto = d.fotos?.[0] || p?.fotos?.[0];
+  return `<a class="fila" href="#/deseo/${d.id}/editar">
+    <div class="miniatura">${fotoOEmoji(foto, '🛍️')}</div>
+    <div class="txt"><div class="nombre">${esc(d.descripcion)}</div>
+      ${p ? `<div class="meta">Para completar: ${esc(p.nombre)}</div>` : ''}
+      ${d.notas ? `<div class="meta">${esc(d.notas)}</div>` : ''}</div>
+    <div class="flecha">›</div>
+  </a>`;
+}
+function vistaFormDeseo(id, piezaId) {
+  const d = id ? deseo(id) : null;
+  if (id && !d) return noEncontrado();
+  const clave = 'deseo:' + (id || 'nueva:' + (piezaId || ''));
+  if (!borrador || borrador.clave !== clave) {
+    borrador = {
+      clave, id: d?.id, descripcion: d?.descripcion || '', pieza_id: d?.pieza_id || piezaId || '', notas: d?.notas || '',
+      fotos: (d?.fotos || []).map(ruta => ({ ruta })), fotosQuitadas: [],
+    };
+  }
+  const b = borrador;
+  const piezas = [...estado.piezas].sort((x, y) => x.nombre.localeCompare(y.nombre, 'es'));
+  return `<div class="pagina sin-nav">
+    ${cabecera(id ? 'Lo que busco' : 'Apuntar algo que busco', { volver: true })}
+    <div class="campo"><label for="f-desc">¿Qué buscas o qué te falta?</label>
+      <input class="entrada" id="f-desc" data-campo="descripcion" value="${esc(b.descripcion)}" placeholder="Ej.: 2 platos hondos, servilleteros dorados…" autocapitalize="sentences"></div>
+    <div class="campo"><label for="f-dpieza">¿Es para completar algo que ya tienes? <span class="ayuda">(opcional)</span></label>
+      <select class="entrada" id="f-dpieza" data-campo="pieza_id">
+        <option value="">— No, es algo nuevo —</option>
+        ${piezas.map(p => `<option value="${p.id}" ${p.id === b.pieza_id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}
+      </select></div>
+    <div class="campo"><label for="f-dnotas">Notas <span class="ayuda">(opcional)</span></label>
+      <textarea class="entrada" id="f-dnotas" data-campo="notas" placeholder="Medidas, dónde buscarlo, cuánto pagarías…">${esc(b.notas)}</textarea></div>
+    <div class="campo"><span class="et">Foto <span class="ayuda">(opcional: algo parecido, el sello de la marca…)</span></span>
+      <div class="fotos-editor" id="fotosEditor">${editorFotos()}</div></div>
+    <div class="botonera">
+      <button class="btn" data-accion="guardar-deseo">Guardar</button>
+      ${id ? `<button class="btn secundario" data-accion="conseguido-deseo" data-id="${id}">🎉 ¡Ya lo tengo!</button>` : ''}
+      <button class="btn secundario" data-accion="volver">Cancelar</button>
+    </div>
+  </div>`;
 }
 function tarjetaInspiracion(i) {
   return `<button class="tarjeta" data-accion="ir" data-href="#/inspiracion/${i.id}">
@@ -685,7 +818,7 @@ function verFoto(src) {
 function pintar() {
   const ruta = location.hash.replace(/^#/, '') || '/';
   const partes = ruta.split('/').filter(Boolean);
-  const esForm = partes.at(-1) === 'editar' || partes[1] === 'nueva';
+  const esForm = partes.at(-1) === 'editar' || ['nueva', 'planificar'].includes(partes[1]);
   if (!esForm) borrador = null;
   document.getElementById('selector')?.remove();
   document.querySelector('.visor')?.remove();
@@ -701,10 +834,13 @@ function pintar() {
     else if (a === 'pieza') html = vistaPieza(b);
     else if (a === 'mesas') html = vistaMesas();
     else if (a === 'mesa' && b === 'nueva') html = vistaFormMesa(null);
+    else if (a === 'mesa' && b === 'planificar') html = vistaFormMesa(null, true);
     else if (a === 'mesa' && c === 'editar') html = vistaFormMesa(b);
     else if (a === 'mesa') html = vistaMesa(b);
     else if (a === 'revisar') html = vistaRevisar();
     else if (a === 'ideas') html = vistaIdeas();
+    else if (a === 'deseo' && b === 'nueva') html = vistaFormDeseo(null, c);
+    else if (a === 'deseo' && c === 'editar') html = vistaFormDeseo(b);
     else if (a === 'inspiracion' && b === 'nueva') html = vistaFormInspiracion(null);
     else if (a === 'inspiracion' && c === 'editar') html = vistaFormInspiracion(b);
     else if (a === 'inspiracion') html = vistaInspiracion(b);
@@ -800,6 +936,7 @@ const acciones = {
     const fila = {
       titulo: b.titulo.trim() || 'Mesa sin título', fecha: b.fecha || null, invitados: b.invitados.trim() || null,
       notas: b.notas.trim() || null, fotos: rutas, pieza_ids: b.pieza_ids, updated_at: new Date().toISOString(),
+      comensales: b.comensales || null,
       publicada_at: b.publicada ? (b.publicada_at || hoy()) : null,
       instagram_url: b.publicada ? normalizarEnlace(b.instagram_url) : null,
     };
@@ -841,6 +978,19 @@ const acciones = {
     ultimaDecision = null;
     pintar(); window.scrollTo(0, 0);
   }),
+  comensales: el => {
+    borrador.comensales = Math.max(0, (borrador.comensales || 0) + Number(el.dataset.v));
+    document.getElementById('comensales').textContent = borrador.comensales || '—';
+    const cont = document.getElementById('piezasMesa');
+    cont.innerHTML = piezasDeBorrador(); cargarFotos(cont);
+  },
+  'marcar-sacado': el => {
+    const clave = 'sacar:' + el.dataset.mesa;
+    const hechos = new Set(JSON.parse(localStorage.getItem(clave) || '[]'));
+    hechos.has(el.dataset.id) ? hechos.delete(el.dataset.id) : hechos.add(el.dataset.id);
+    localStorage.setItem(clave, JSON.stringify([...hechos]));
+    pintar();
+  },
   'marcar-publicada': el => {
     borrador.publicada = el.dataset.v === 'si';
     if (borrador.publicada && !borrador.publicada_at) borrador.publicada_at = hoy();
@@ -864,6 +1014,32 @@ const acciones = {
     } catch (e) { fallo(e); }
   },
 
+  'guardar-deseo': el => guardar(el, async () => {
+    const b = borrador;
+    if (!b.descripcion.trim()) { alert('Escribe qué buscas.'); throw null; }
+    const rutas = await subirFotosBorrador();
+    const fila = { descripcion: b.descripcion.trim(), pieza_id: b.pieza_id || null, notas: b.notas.trim() || null,
+      fotos: rutas, updated_at: new Date().toISOString() };
+    if (b.id) fila.id = b.id;
+    const guardada = await backend.guardar('deseos', fila);
+    await backend.borrarFotos(b.fotosQuitadas).catch(() => {});
+    reemplazar(estado.deseos, guardada);
+    borrador = null;
+    aviso('Apuntado ✓');
+    history.back();
+  }),
+  'conseguido-deseo': async el => {
+    const d = deseo(el.dataset.id);
+    if (!confirm(`🎉 ¡Qué bien! ¿Quitamos «${d.descripcion}» de la lista?`)) return;
+    try {
+      await backend.borrar('deseos', d.id);
+      await backend.borrarFotos(d.fotos || []).catch(() => {});
+      estado.deseos = estado.deseos.filter(x => x.id !== d.id);
+      borrador = null;
+      aviso('¡Enhorabuena! 🎉');
+      history.back();
+    } catch (e) { fallo(e); }
+  },
   'guardar-inspiracion': el => guardar(el, async () => {
     const b = borrador;
     if (!b.fotos.length && !b.nota.trim()) { alert('Añade al menos una foto o una nota.'); throw null; }
@@ -958,6 +1134,11 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.campo && borrador) borrador[t.dataset.campo] = t.value;
   if (t.id === 'buscar') { filtro.texto = t.value; refrescarResultados(); }
+  if (t.id === 'buscarMesas') {
+    filtro.textoMesas = t.value;
+    const cont = document.getElementById('listaMesas');
+    cont.innerHTML = listaMesas(); cargarFotos(cont);
+  }
   if (t.id === 'buscarSelector') {
     filtro.textoSelector = t.value;
     const cont = document.getElementById('resultadosSelector');

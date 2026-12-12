@@ -48,6 +48,23 @@ alter table mesas add column if not exists revision text check (revision in ('pe
 alter table mesas add column if not exists relevancia integer not null default 0;
 alter table mesas add column if not exists origen_id text unique;
 
+-- Planificación: cuántos comensales tiene cada mesa
+alter table mesas add column if not exists comensales integer;
+
+-- Lo que falta y lista de deseos
+create table if not exists deseos (
+  id           uuid primary key default gen_random_uuid(),
+  descripcion  text not null,
+  pieza_id     uuid references piezas(id) on delete set null,
+  notas        text,
+  fotos        text[] not null default '{}',
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+alter table deseos enable row level security;
+grant select, insert, update, delete on deseos to authenticated;
+create policy "usuarios con cuenta" on deseos for all to authenticated using (true) with check (true);
+
 -- Tablero de inspiración (fotos de mesas que le gustan)
 create table if not exists inspiraciones (
   id          uuid primary key default gen_random_uuid(),
