@@ -38,6 +38,23 @@ create table if not exists mesas (
   updated_at  timestamptz not null default now()
 );
 
+-- Publicación en Instagram de cada mesa
+alter table mesas add column if not exists publicada_at date;
+alter table mesas add column if not exists instagram_url text;
+
+-- Tablero de inspiración (fotos de mesas que le gustan)
+create table if not exists inspiraciones (
+  id          uuid primary key default gen_random_uuid(),
+  nota        text,
+  enlace      text,
+  fotos       text[] not null default '{}',
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+alter table inspiraciones enable row level security;
+grant select, insert, update, delete on inspiraciones to authenticated;
+create policy "usuarios con cuenta" on inspiraciones for all to authenticated using (true) with check (true);
+
 -- Seguridad: solo las personas con cuenta (tu madre y tú) pueden leer y escribir.
 alter table ubicaciones enable row level security;
 alter table piezas      enable row level security;
