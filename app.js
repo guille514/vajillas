@@ -238,10 +238,18 @@ function cabecera(titulo, { volver = false, derecha = '' } = {}) {
   </div>${volver && titulo ? `<h1 class="titulo-detalle">${esc(titulo)}</h1>` : ''}`;
 }
 
+// Iconos de línea para la barra inferior (heredan el color del texto)
+const svg = cuerpo => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${cuerpo}</svg>`;
+const ICONOS = {
+  plato: svg('<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/>'),
+  mesa: svg('<circle cx="12" cy="12" r="5.5"/><path d="M3 4v5a1.5 1.5 0 0 0 3 0V4M4.5 9v11M19.5 4c-1.4 1.2-2 3-2 5.5V12h2v8"/>'),
+  idea: svg('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'),
+  casa: svg('<path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M4 14h16M12 14v6"/>'),
+};
 function navegacion(activa) {
-  const enlaces = [['#/', 'coleccion', '🍽️', 'Colección'], ['#/mesas', 'mesas', '🕯️', 'Mesas'], ['#/ideas', 'ideas', '💡', 'Ideas'], ['#/lugares', 'lugares', '🏠', 'Lugares']];
+  const enlaces = [['#/', 'coleccion', 'plato', 'Colección'], ['#/mesas', 'mesas', 'mesa', 'Mesas'], ['#/ideas', 'ideas', 'idea', 'Ideas'], ['#/lugares', 'lugares', 'casa', 'Lugares']];
   return `<nav class="nav">${enlaces.map(([h, k, i, t]) =>
-    `<a href="${h}" class="${activa === k ? 'activo' : ''}"><span class="ico">${i}</span>${t}</a>`).join('')}</nav>`;
+    `<a href="${h}" class="${activa === k ? 'activo' : ''}">${ICONOS[i]}${t}</a>`).join('')}</nav>`;
 }
 
 function fotoOEmoji(ruta, emoji) {
@@ -276,8 +284,10 @@ function filtrarPiezas(texto, tipo) {
 // =====================================================================
 function vistaAcceso(error = '') {
   return `<div class="acceso">
-    <div class="logo">🍽️</div>
+    <div class="logo"><img src="icono-192.png" alt=""></div>
     <h1>Mis Vajillas</h1>
+    <p class="lema">Y después, poner la mesa</p>
+    <div class="adorno">✦ ✦ ✦</div>
     <p>Entra con tu correo y contraseña.<br>Solo tendrás que hacerlo una vez.</p>
     <form id="formAcceso">
       <div class="campo"><label for="email">Correo</label>
@@ -436,7 +446,7 @@ function vistaMesas() {
       Toca aquí para decidir cuáles son mesas ›</span></a>` : ''}
     <div class="botonera" style="margin-top:0">
       <a class="btn" href="#/mesa/nueva">＋ Apuntar una mesa que ya monté</a>
-      <a class="btn secundario" href="#/mesa/planificar">📅 Planificar una próxima mesa</a>
+      <a class="btn secundario" href="#/mesa/planificar">Planificar una próxima mesa</a>
     </div>
     ${estado.mesas.length ? `<div style="height:14px"></div>
       <input class="buscador" id="buscarMesas" type="search" placeholder="Buscar: Navidad, tía Carmen, Cartuja…" value="${esc(filtro.textoMesas)}" autocomplete="off">

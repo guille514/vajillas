@@ -1,12 +1,12 @@
-"""Genera los iconos PNG de la app (un plato sobre fondo terracota). Sin dependencias."""
+"""Genera los iconos PNG de la app (plato de porcelana con filo dorado y línea roja sobre verde botella). Sin dependencias."""
 import math, struct, sys, zlib
 from pathlib import Path
 
 def png(path, size):
-    bg = (138, 59, 46); plate = (250, 246, 240); rim = (226, 205, 190); gold = (201, 162, 39)
+    bg = (31, 77, 58); plate = (255, 253, 248); rim = (158, 27, 47); gold = (176, 141, 60)
     c = size / 2
     rings = [  # (radio relativo, color) de fuera hacia dentro
-        (0.36, plate), (0.335, gold), (0.325, plate), (0.24, rim), (0.232, plate),
+        (0.36, gold), (0.348, plate), (0.25, rim), (0.243, plate),
     ]
     rows = []
     ss = 3  # supermuestreo para bordes suaves
