@@ -1,6 +1,23 @@
 import { CONFIG } from './config.js';
 
 // =====================================================================
+//  Estación del año: cambia los colores de la app
+//  (para probar una concreta: ?estacion=primavera)
+// =====================================================================
+const ESTACIONES = { navidad: 'Navidad', invierno: 'Invierno', primavera: 'Primavera', verano: 'Verano', otono: 'Otoño' };
+function estacionDe(d = new Date()) {
+  const md = (d.getMonth() + 1) * 100 + d.getDate();
+  if (md >= 1201 || md <= 106) return 'navidad';
+  if (md < 320) return 'invierno';
+  if (md < 621) return 'primavera';
+  if (md < 923) return 'verano';
+  return 'otono';
+}
+const pedida = new URLSearchParams(location.search).get('estacion');
+const ESTACION = pedida in ESTACIONES ? pedida : estacionDe();
+document.documentElement.dataset.estacion = ESTACION;
+
+// =====================================================================
 //  Catálogos
 // =====================================================================
 const TIPOS = [
@@ -285,9 +302,9 @@ function filtrarPiezas(texto, tipo) {
 function vistaAcceso(error = '') {
   return `<div class="acceso">
     <div class="logo"><img src="icono-192.png" alt=""></div>
-    <h1>Mis Vajillas</h1>
+    <h1>La mesa de Teresa</h1>
     <p class="lema">Y después, poner la mesa</p>
-    <div class="adorno">✦ ✦ ✦</div>
+    <div class="adorno">✦ ${ESTACIONES[ESTACION]} ✦</div>
     <p>Entra con tu correo y contraseña.<br>Solo tendrás que hacerlo una vez.</p>
     <form id="formAcceso">
       <div class="campo"><label for="email">Correo</label>

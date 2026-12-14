@@ -19,6 +19,13 @@
   --nav-h: 72px;
 }
 
+/* ---------- Colores según la estación (como sus destacados de Instagram) ----------
+   Navidad (1 dic – 6 ene) usa los colores base: verde botella y rojo cereza. */
+html[data-estacion="invierno"]  { --accent: #2e4a62; --accent-soft: #e6ecf1; --rojo: #6b4c7a; --rojo-soft: #efe8f2; } /* azul pizarra y ciruela */
+html[data-estacion="primavera"] { --accent: #44704c; --accent-soft: #e6efe3; --rojo: #b13d68; --rojo-soft: #f8e5ec; } /* verde hoja y peonía */
+html[data-estacion="verano"]    { --accent: #1d5a85; --accent-soft: #e2edf6; --rojo: #c0602a; --rojo-soft: #fbe9dc; } /* azul mediterráneo y coral */
+html[data-estacion="otono"]     { --accent: #74301f; --accent-soft: #f3e4de; --rojo: #8f6312; --rojo-soft: #f5ecd5; } /* burdeos y mostaza */
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); }
 body {
@@ -254,7 +261,7 @@ select.entrada {
 .acceso .logo img { width: 96px; height: 96px; border-radius: 24px; margin: 0 auto; box-shadow: 0 8px 24px rgba(31,77,58,.25); }
 .acceso h1 { font-family: var(--serif); color: var(--accent); font-size: 38px; margin: 18px 0 2px; }
 .acceso .lema { font-family: var(--serif); font-style: italic; color: var(--rojo); font-size: 20px; margin: 0 0 6px; }
-.acceso .adorno { color: var(--oro); letter-spacing: .6em; margin: 6px 0 18px; }
+.acceso .adorno { color: var(--oro); letter-spacing: .18em; text-transform: uppercase; font-size: 14px; font-weight: 600; margin: 8px 0 18px; }
 .acceso p { color: var(--muted); margin: 0 0 24px; }
 .acceso .campo { text-align: left; }
 .error { color: var(--danger); margin-top: 12px; }
