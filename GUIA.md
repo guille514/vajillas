@@ -1,4 +1,4 @@
-# La mesa de Teresa · Guía de puesta en marcha
+# El ajuar de Teresa · Guía de puesta en marcha
 
 Una web app para el iPhone de tu madre: se instala como un icono más en la pantalla de inicio y guarda todo (datos y fotos) en Supabase, con copia de seguridad y acceso desde varios dispositivos.
 

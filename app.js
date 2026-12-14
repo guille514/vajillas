@@ -302,7 +302,7 @@ function filtrarPiezas(texto, tipo) {
 function vistaAcceso(error = '') {
   return `<div class="acceso">
     <div class="logo"><img src="icono-192.png" alt=""></div>
-    <h1>La mesa de Teresa</h1>
+    <h1>El ajuar de Teresa</h1>
     <p class="lema">Y después, poner la mesa</p>
     <div class="adorno">✦ ${ESTACIONES[ESTACION]} ✦</div>
     <p>Entra con tu correo y contraseña.<br>Solo tendrás que hacerlo una vez.</p>

@@ -1,6 +1,6 @@
 {
-  "name": "La mesa de Teresa",
-  "short_name": "Mesa de Teresa",
+  "name": "El ajuar de Teresa",
+  "short_name": "Ajuar",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
