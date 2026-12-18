@@ -129,7 +129,7 @@ function backendLocal() {
 async function crearBackend() {
   const forzarDemo = new URLSearchParams(location.search).has('demo'); // ?demo → pruebas sin tocar datos reales
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY && !forzarDemo) {
-    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm')  // versión fija: no se cargan versiones nuevas sin revisarlas;
     return backendSupabase(createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true },
     }));
@@ -887,6 +887,7 @@ const ir = h => { location.hash = h; };
 //  Acciones (un único escuchador para toda la app)
 // =====================================================================
 const acciones = {
+  recargar: () => location.reload(),
   ir: el => ir(el.dataset.href),
   volver: () => (history.length > 1 ? history.back() : ir('#/')),
   'filtrar-tipo': el => {
@@ -1231,6 +1232,6 @@ window.addEventListener('hashchange', pintar);
     console.error(e);
     $app.innerHTML = `<div class="acceso"><div class="logo">📶</div><h1>Sin conexión</h1>
       <p>No se ha podido abrir tu colección. Comprueba que tienes internet.</p>
-      <button class="btn" onclick="location.reload()">Volver a intentarlo</button></div>`;
+      <button class="btn" data-accion="recargar">Volver a intentarlo</button></div>`;
   }
 })();
