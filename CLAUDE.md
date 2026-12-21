@@ -1,0 +1,29 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+«El ajuar de Teresa»: a PWA (installed from Safari on an iPhone) to catalogue tableware pieces, the tables set with them, storage places, a wish list and an inspiration board. UI text, code identifiers and docs are in Spanish; keep it that way. User-facing setup guide: `GUIA.md`.
+
+## Commands
+
+- Run locally: `python -m http.server 8765` → http://localhost:8765 (also defined in `.claude/launch.json` as `vajillas`).
+- Add `?demo` to the URL to force test mode (data in `localStorage`) without touching the real Supabase data. Use this for any UI testing.
+- Deploy: push to `main`; GitHub Pages serves the repo root. No build step, no package manager, no tests, no linter.
+- Regenerate icons: `python herramientas/generar_iconos.py .`
+- Instagram importer (Python + Pillow): `python importador/importar_instagram.py <export.zip> --prueba` (dry run; also `--solo-portada`, `--limite N`). See `importador/LEEME.md`.
+
+## Architecture
+
+- Plain HTML/CSS/ES modules: `index.html` (shell + CSP), `estilos.css`, `app.js` (everything), `config.js` (Supabase URL + publishable key — public by design; never put the `service_role`/secret key here).
+- `app.js` has a storage abstraction: `crearBackend()` returns either `backendSupabase` or `backendLocal` with the same interface (`sesion`, `entrar`, `cargarTodo`, `guardar(tabla, fila)`, `borrar`, `subirFoto`, `urlsFotos`…). New data features must be implemented in **both** backends.
+- All data is loaded once into the global `estado` object; views are functions returning HTML strings, and `pintar()` is a hash router (`#/pieza/<id>/editar`, `#/mesa/planificar`, `#/ideas`…) that re-renders the whole screen. `borrador` holds the form being edited.
+- Supabase: tables `ubicaciones`, `piezas`, `mesas`, `inspiraciones`, `deseos` and private storage bucket `fotos` (signed URLs, cached 24 h). Schema and RLS policies (any authenticated user, sign-ups disabled) live in `supabase/esquema.sql`; keep that file in sync with any migration.
+- Photos are compressed in the browser to 1600 px JPEG before upload (`comprimir`).
+- Instagram import: imported posts become `mesas` with `revision = 'pendiente'`; the «Revisar» screen accepts or discards them, and discarded ones (and their photos) are purged after 2 days by `limpiarDescartadas`.
+- Seasonal theme: `ESTACION` (from date, or overridable via URL param) picks the colour palette.
+
+## Constraints
+
+- Strict CSP in `index.html`: only `self`, the project's Supabase host and `cdn.jsdelivr.net` for scripts; no inline event handlers. If you add an external origin, update the CSP.
+- `supabase-js` is loaded from jsDelivr at a pinned version on purpose; don't bump it unless asked.
+- Nightly backup runs from GitHub Actions in the separate private repo `guille514/vajillas-copias` (reads with `SUPABASE_SECRET_KEY`); schema changes may need matching changes there.
