@@ -1,5 +1,5 @@
 """
-Importa las publicaciones de una descarga de datos de Instagram a «Mis Vajillas».
+Importa las publicaciones de una descarga de datos de Instagram a «El ajuar de Teresa».
 
 Cada publicación se convierte en una mesa «por revisar»: en la app aparece un aviso
 para que decida, una a una, cuáles son mesas y cuáles no.
@@ -200,7 +200,7 @@ def fotos_txt(n):
 
 # ---------------------------------------------------------------- programa
 def main():
-    ap = argparse.ArgumentParser(description="Importa publicaciones de Instagram a Mis Vajillas.")
+    ap = argparse.ArgumentParser(description="Importa publicaciones de Instagram a El ajuar de Teresa.")
     ap.add_argument("descarga")
     ap.add_argument("--prueba", action="store_true")
     ap.add_argument("--solo-portada", action="store_true")
@@ -231,7 +231,7 @@ def main():
         return
 
     sb = Supabase(*leer_config())
-    print("\nEntra con tu cuenta de Mis Vajillas:")
+    print("\nEntra con tu cuenta de El ajuar de Teresa:")
     email = input("  Correo: ").strip()
     sb.entrar(email, getpass.getpass("  Contraseña (no se ve al escribir): "))
     hechas = sb.ya_importadas()

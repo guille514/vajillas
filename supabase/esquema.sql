@@ -1,5 +1,5 @@
 -- =====================================================================
---  Vajillas de Cruz · Esquema de base de datos para Supabase
+--  El ajuar de Teresa · Esquema de base de datos para Supabase
 --  Pégalo entero en Supabase > SQL Editor > New query y pulsa "Run".
 -- =====================================================================
 

@@ -20,14 +20,56 @@ document.documentElement.dataset.estacion = ESTACION;
 // =====================================================================
 //  Catálogos
 // =====================================================================
+// Iconos de línea: heredan el color y el tamaño del texto que los rodea
+const svg = cuerpo => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${cuerpo}</svg>`;
+const trazo = d => svg(`<path d="${d}"/>`);
+const ICONOS = {
+  // Navegación
+  plato: svg('<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/>'),
+  mesa: svg('<circle cx="12" cy="12" r="5.5"/><path d="M3 4v5a1.5 1.5 0 0 0 3 0V4M4.5 9v11M19.5 4c-1.4 1.2-2 3-2 5.5V12h2v8"/>'),
+  idea: trazo('M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z'),
+  casa: trazo('M4 10.5 12 4l8 6.5V20H4zM4 14h16M12 14v6'),
+  // Tipos de pieza
+  vajilla: trazo('M3 7h18c-1 2.5-3 3.5-5 3.500H8C6 10.5 4 9.5 3 7zM5 12c.8 2 2.2 2.8 4 2.800h6c1.8 0 3.2-.8 4-2.800M5 16.200c.8 2 2.2 2.8 4 2.800h6c1.8 0 3.2-.8 4-2.8'),
+  cuenco: trazo('M3 10h18c0 4-2.5 7-6 8v2H9v-2c-3.5-1-6-4-6-8z'),
+  tarta: trazo('M4 12 17 6c2 .8 3 2.5 3 4.500V19H4zM4 12h16M4 15.500h16'),
+  bajoplato: svg('<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="7"/>'),
+  fuente: svg('<ellipse cx="12" cy="12" rx="10" ry="6.5"/><ellipse cx="12" cy="12" rx="6.5" ry="3.5"/>'),
+  sopera: trazo('M4 11h16c0 3.5-2 6-5 7v1.500H9V18c-3-1-5-3.5-5-7zM5.5 11c.5-3 3-5 6.5-5s6 2 6.5 5M12 6V4M4 13H2.500M20 13h1.5'),
+  taza: trazo('M5 7h12v5.500a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 8.500h1.300a2.3 2.3 0 0 1 0 4.600H17M4 20.500h14'),
+  copa: trazo('M7.5 3h9l.5 5a5 5 0 0 1-10 0zM7.2 7.500h9.600M12 13v7.500M8.5 20.500h7'),
+  vaso: trazo('M6.5 4h11l-1.3 16H7.800zM7 9.500h10'),
+  cubiertos: trazo('M5.5 3v5a2.3 2.3 0 0 0 4.6 0V3M7.8 3v18M17 13h-2.700c0-5 .5-8 2.7-10v18'),
+  mantel: trazo('M3 6.500h18M4 6.500V18l2.7-2 2.6 2 2.7-2 2.7 2 2.6-2 2.7 2V6.5'),
+  servilleta: trazo('M12 18.5 3.5 8c2-2.2 5.2-3.5 8.5-3.5s6.5 1.3 8.5 3.5zM12 18.5 8.5 5M12 18.5 15.5 5M9 20.5h6'),
+  servilletero: trazo('M9.5 10 5 4h14l-4.5 6M9.5 14 5 20h14l-4.5-6M9 10h6a2 2 0 0 1 0 4H9a2 2 0 0 1 0-4z'),
+  flores: svg('<circle cx="12" cy="6" r="2.8"/><path d="M12 8.800V14M8 14h8l-1 6.500H9zM12 12.500c-2.5 0-4-1.5-4.5-3.500M12 12.500c2.5 0 4-1.5 4.5-3.5"/>'),
+  vela: trazo('M9.5 10h5v10.500h-5zM12 10V8M12 2.500c1.5 1.7 2 2.7 2 3.600a2 2 0 0 1-4 0c0-.9.5-1.9 2-3.600zM6.5 20.500h11'),
+  jarra: trazo('M7 4h9l-1 5c1.8 1.5 2.5 3.2 2.5 5.5 0 3-1.5 6-1.5 6H7s-1.5-3-1.5-6c0-2.3.7-4 2.5-5.500zM15.6 6.500c3 0 4.7 1.3 4.7 4 0 2.3-1.2 3.8-2.9 4.3'),
+  brillo: trazo('M12 3.500c.8 5 2.7 7 8 8.5-5.3 1.5-7.2 3.5-8 8.5-.8-5-2.7-7-8-8.5 5.3-1.5 7.2-3.5 8-8.500z'),
+  // Avisos y secciones
+  calendario: trazo('M4 6h16v14H4zM4 10.500h16M8 3.500V7.500M16 3.500V7.5'),
+  camara: svg('<path d="M3.5 8h4l1.5-2.500h6L16.5 8h4v11h-17z"/><circle cx="12" cy="13" r="3.5"/>'),
+  bolsa: trazo('M5 8h14l1 12.500H4zM8.5 10.500V7a3.5 3.5 0 0 1 7 0v3.5'),
+  aviso: trazo('M12 4 2.8 20h18.400zM12 10v4.500M12 17.300v.1'),
+  lupa: trazo('M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.3 15.3 20.5 20.5'),
+  hecho: svg('<circle cx="12" cy="12" r="9"/><path d="m7.8 12.3 2.9 2.9 5.6-6"/>'),
+  bandeja: trazo('M4 13v6.500h16V13M4 13h4.500l1 2.500h5l1-2.500H20M12 3.500V11M8.8 8l3.2 3.200L15.2 8'),
+  estrella: trazo('m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.900L12 16.900l-5.2 2.8 1-5.900L3.5 9.700l5.9-.8z'),
+  luna: trazo('M19.5 14.500A8 8 0 1 1 9.5 4.500a6.5 6.5 0 0 0 10 10z'),
+  duda: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.500a2.5 2.5 0 1 1 3.7 2.200c-.8.4-1.2.9-1.2 1.800M12 16.500v.1"/>'),
+  reloj: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
+  sinred: trazo('M3 9.500a13 13 0 0 1 18 0M6 13a8.7 8.7 0 0 1 12 0M9 16.300a4.3 4.3 0 0 1 6 0M12 19.500v.1M4.5 3.500l15 17'),
+};
+
 const TIPOS = [
-  ['Vajilla completa', '🍽️'], ['Platos llanos', '🍽️'], ['Platos hondos', '🥣'], ['Platos de postre', '🍰'],
-  ['Bajoplatos', '⭕'], ['Fuentes y bandejas', '🫕'], ['Soperas', '🍲'], ['Tazas y café', '☕'],
-  ['Copas', '🍷'], ['Vasos', '🥛'], ['Cubertería', '🍴'], ['Mantelerías', '🧺'],
-  ['Servilletas', '🧻'], ['Servilleteros', '💍'], ['Centros de mesa', '💐'], ['Velas y candelabros', '🕯️'],
-  ['Jarras', '🫖'], ['Otros', '✨'],
+  ['Vajilla completa', 'vajilla'], ['Platos llanos', 'plato'], ['Platos hondos', 'cuenco'], ['Platos de postre', 'tarta'],
+  ['Bajoplatos', 'bajoplato'], ['Fuentes y bandejas', 'fuente'], ['Soperas', 'sopera'], ['Tazas y café', 'taza'],
+  ['Copas', 'copa'], ['Vasos', 'vaso'], ['Cubertería', 'cubiertos'], ['Mantelerías', 'mantel'],
+  ['Servilletas', 'servilleta'], ['Servilleteros', 'servilletero'], ['Centros de mesa', 'flores'], ['Velas y candelabros', 'vela'],
+  ['Jarras', 'jarra'], ['Otros', 'brillo'],
 ];
-const EMOJI_TIPO = Object.fromEntries(TIPOS);
+const ICONO_TIPO = Object.fromEntries(TIPOS.map(([t, i]) => [t, ICONOS[i]]));
 const COLORES = [
   ['Blanco', '#ffffff'], ['Crema', '#f3e9d2'], ['Azul', '#2f5d9e'], ['Verde', '#4a7c59'],
   ['Rojo', '#b3261e'], ['Rosa', '#e8a0b4'], ['Amarillo', '#e9c46a'], ['Naranja', '#e07a3f'],
@@ -41,11 +83,15 @@ const FONDO_COLOR = Object.fromEntries(COLORES);
 //  Almacenamiento: Supabase (real) o navegador (modo prueba)
 // =====================================================================
 function backendSupabase(sb) {
-  const cacheUrls = new Map();
+  const cacheUrls = new Map();   // ruta → { url, hasta }: los enlaces duran 24 h, se renuevan a las 20
   const comprobar = ({ data, error }) => { if (error) throw error; return data; };
   return {
     demo: false,
-    async sesion() { return (await sb.auth.getSession()).data.session; },
+    async sesion() {
+      const { data, error } = await sb.auth.getSession();
+      if (!data.session && error && esFalloDeRed(error)) throw error;   // la sesión sigue guardada: es que no hay conexión
+      return data.session;
+    },
     async entrar(email, clave) { comprobar(await sb.auth.signInWithPassword({ email, password: clave })); },
     async salir() { await sb.auth.signOut(); },
     async cargarTodo() {
@@ -71,12 +117,12 @@ function backendSupabase(sb) {
     },
     async borrarFotos(rutas) { if (rutas.length) await sb.storage.from('fotos').remove(rutas); },
     async urlsFotos(rutas) {
-      const faltan = [...new Set(rutas)].filter(r => !cacheUrls.has(r));
+      const faltan = [...new Set(rutas)].filter(r => !(cacheUrls.get(r)?.hasta > Date.now()));
       if (faltan.length) {
         const datos = comprobar(await sb.storage.from('fotos').createSignedUrls(faltan, 60 * 60 * 24));
-        datos.forEach(d => d.signedUrl && cacheUrls.set(d.path, d.signedUrl));
+        datos.forEach(d => d.signedUrl && cacheUrls.set(d.path, { url: d.signedUrl, hasta: Date.now() + 20 * 36e5 }));
       }
-      return Object.fromEntries(rutas.map(r => [r, cacheUrls.get(r)]));
+      return Object.fromEntries(rutas.map(r => [r, cacheUrls.get(r)?.url]));
     },
   };
 }
@@ -129,7 +175,7 @@ function backendLocal() {
 async function crearBackend() {
   const forzarDemo = new URLSearchParams(location.search).has('demo'); // ?demo → pruebas sin tocar datos reales
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY && !forzarDemo) {
-    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm')  // versión fija: no se cargan versiones nuevas sin revisarlas;
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm');  // versión fija: no se cargan versiones nuevas sin revisarlas
     return backendSupabase(createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true },
     }));
@@ -180,16 +226,25 @@ const diasHasta = f => Math.round((new Date(f + 'T00:00:00') - new Date(hoy() + 
 // Tipos de pieza de los que hace falta una por comensal
 const POR_PERSONA = new Set(['Vajilla completa', 'Platos llanos', 'Platos hondos', 'Platos de postre', 'Bajoplatos',
   'Tazas y café', 'Copas', 'Vasos', 'Cubertería', 'Servilletas', 'Servilleteros']);
-function faltasPara(piezaIds, comensales) {
-  if (!comensales) return [];
-  return piezaIds.map(pieza).filter(p => p && POR_PERSONA.has(p.tipo) && (p.cantidad || 1) < comensales);
-}
+// En estos, la cantidad es «para cuántas personas»; un 1 significa que no se ha indicado
+const POR_SERVICIO = new Set(['Vajilla completa', 'Cubertería']);
 function avisoFaltas(piezaIds, comensales) {
-  const faltas = faltasPara(piezaIds, comensales);
-  return faltas.length ? `<div class="alerta">⚠️ <b>Puede que no tengas suficiente para ${comensales}:</b><ul>
-    ${faltas.map(p => `<li>${esc(p.nombre)}: tienes ${p.cantidad || 1}</li>`).join('')}</ul></div>` : '';
+  if (!comensales) return '';
+  const grupos = {};
+  piezaIds.map(pieza).filter(p => p && POR_PERSONA.has(p.tipo) && !(POR_SERVICIO.has(p.tipo) && (p.cantidad || 1) === 1))
+    .forEach(p => (grupos[p.tipo] ||= []).push(p));
+  const faltan = [], combinar = [];
+  for (const [tipo, ps] of Object.entries(grupos)) {
+    const total = ps.reduce((n, p) => n + (p.cantidad || 1), 0);
+    const cortas = ps.filter(p => (p.cantidad || 1) < comensales).map(p => `${esc(p.nombre)} (${p.cantidad || 1})`).join(', ');
+    if (total < comensales) faltan.push(`<li>${esc(tipo)}: ${total === 1 ? 'hay 1' : `hay ${total}`} · ${cortas}</li>`);
+    else if (cortas) combinar.push(`<li>${esc(tipo)}: ${cortas}. Entre todas hay ${total}.</li>`);
+  }
+  return (faltan.length ? `<div class="alerta">${ICONOS.aviso} <b>Puede que no tengas suficiente para ${comensales}:</b><ul>${faltan.join('')}</ul></div>` : '') +
+    (combinar.length ? `<div class="alerta suave"><b>Para ${comensales} tendrás que combinar:</b><ul>${combinar.join('')}</ul></div>` : '');
 }
 const mesasDePieza = id => estado.mesas.filter(m => (m.pieza_ids || []).includes(id));
+const usosDePieza = id => mesasDePieza(id).filter(m => !esProxima(m));   // las planificadas aún no cuentan
 
 // =====================================================================
 //  Utilidades
@@ -199,7 +254,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const normal = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const fechaLarga = f => f ? new Date(f + 'T00:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Sin fecha';
 const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-const emojiDe = p => EMOJI_TIPO[p?.tipo] || '🍽️';
+const iconoDe = p => ICONO_TIPO[p?.tipo] || ICONOS.plato;
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const mesCorto = f => new Date(f + 'T00:00:00').toLocaleDateString('es-ES', { month: 'short', year: 'numeric' });
 // Acepta un enlace pegado tal cual o un texto que lo contenga
@@ -217,9 +272,12 @@ function aviso(texto) {
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 2200);
 }
+const esFalloDeRed = e => !navigator.onLine || e?.name === 'AuthRetryableFetchError' ||
+  /failed to fetch|load failed|network|importing a module/i.test(e?.message || '');
 function fallo(e) {
   console.error(e);
-  alert('Algo no ha ido bien: ' + (e?.message || e) + '\n\nComprueba que tienes internet e inténtalo otra vez.');
+  alert(esFalloDeRed(e) ? 'Parece que no hay conexión. Comprueba que tienes internet e inténtalo otra vez.'
+    : 'Algo no ha ido bien: ' + (e?.message || e) + '\n\nInténtalo otra vez.');
 }
 
 async function comprimir(file, max = 1600, calidad = 0.8) {
@@ -255,29 +313,21 @@ function cabecera(titulo, { volver = false, derecha = '' } = {}) {
   </div>${volver && titulo ? `<h1 class="titulo-detalle">${esc(titulo)}</h1>` : ''}`;
 }
 
-// Iconos de línea para la barra inferior (heredan el color del texto)
-const svg = cuerpo => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${cuerpo}</svg>`;
-const ICONOS = {
-  plato: svg('<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/>'),
-  mesa: svg('<circle cx="12" cy="12" r="5.5"/><path d="M3 4v5a1.5 1.5 0 0 0 3 0V4M4.5 9v11M19.5 4c-1.4 1.2-2 3-2 5.5V12h2v8"/>'),
-  idea: svg('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'),
-  casa: svg('<path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M4 14h16M12 14v6"/>'),
-};
 function navegacion(activa) {
   const enlaces = [['#/', 'coleccion', 'plato', 'Colección'], ['#/mesas', 'mesas', 'mesa', 'Mesas'], ['#/ideas', 'ideas', 'idea', 'Ideas'], ['#/lugares', 'lugares', 'casa', 'Lugares']];
   return `<nav class="nav">${enlaces.map(([h, k, i, t]) =>
     `<a href="${h}" class="${activa === k ? 'activo' : ''}">${ICONOS[i]}${t}</a>`).join('')}</nav>`;
 }
 
-function fotoOEmoji(ruta, emoji) {
-  return ruta ? `<img data-foto="${esc(ruta)}" alt="" loading="lazy">` : emoji;
+function fotoOIcono(ruta, icono) {
+  return ruta ? `<img data-foto="${esc(ruta)}" alt="" loading="lazy">` : icono;
 }
 
 function tarjetaPieza(p, { seleccionable = false, sel = false, meta = null } = {}) {
   const lugar = ubicacion(p.ubicacion_id);
   const textoMeta = meta ?? `${p.cantidad > 1 ? p.cantidad + ' · ' : ''}${esc(lugar?.nombre || p.tipo || '')}`;
   return `<button class="tarjeta ${sel ? 'sel' : ''}" data-accion="${seleccionable ? 'selector-marcar' : 'ir'}" data-id="${p.id}" data-href="#/pieza/${p.id}">
-    <div class="foto">${fotoOEmoji(p.fotos?.[0], emojiDe(p))}</div>
+    <div class="foto">${fotoOIcono(p.fotos?.[0], iconoDe(p))}</div>
     ${seleccionable ? '<span class="check">✓</span>' : ''}
     <div class="txt">
       <div class="nombre">${esc(p.nombre)}</div>
@@ -319,6 +369,7 @@ function vistaAcceso(error = '') {
 
 function vistaColeccion() {
   const tiposUsados = TIPOS.map(t => t[0]).filter(t => estado.piezas.some(p => p.tipo === t));
+  if (tiposUsados.length < 2 || !tiposUsados.includes(filtro.tipo)) filtro.tipo = null;   // ya no queda ninguna de ese tipo
   return `<div class="pagina">
     ${cabecera('Mi colección')}
     <p class="subtitulo">${plural(estado.piezas.length, 'pieza', 'piezas')}</p>
@@ -327,15 +378,15 @@ function vistaColeccion() {
     <input class="buscador" id="buscar" type="search" placeholder="Buscar: azul, copas, Cartuja…" value="${esc(filtro.texto)}" autocomplete="off">
     ${tiposUsados.length > 1 ? `<div class="chips">
       <button class="chip ${!filtro.tipo ? 'sel' : ''}" data-accion="filtrar-tipo" data-v="">Todo</button>
-      ${tiposUsados.map(t => `<button class="chip ${filtro.tipo === t ? 'sel' : ''}" data-accion="filtrar-tipo" data-v="${esc(t)}">${EMOJI_TIPO[t]} ${esc(t)}</button>`).join('')}
+      ${tiposUsados.map(t => `<button class="chip ${filtro.tipo === t ? 'sel' : ''}" data-accion="filtrar-tipo" data-v="${esc(t)}">${ICONO_TIPO[t]} ${esc(t)}</button>`).join('')}
     </div>` : ''}
     <div id="resultados">${resultadosColeccion()}</div>
   </div>${navegacion('coleccion')}`;
 }
 function resultadosColeccion() {
-  if (!estado.piezas.length) return `<div class="vacio"><div class="ico">🍽️</div>Aún no hay nada.<br>Pulsa <b>Añadir una pieza</b> para empezar.</div>`;
+  if (!estado.piezas.length) return `<div class="vacio"><div class="ico">${ICONOS.vajilla}</div>Aún no hay nada.<br>Pulsa <b>Añadir una pieza</b> para empezar.</div>`;
   const lista = filtrarPiezas(filtro.texto, filtro.tipo);
-  if (!lista.length) return `<div class="vacio"><div class="ico">🔍</div>No hay nada que coincida.</div>`;
+  if (!lista.length) return `<div class="vacio"><div class="ico">${ICONOS.lupa}</div>No hay nada que coincida.</div>`;
   return `<div class="rejilla">${lista.map(p => tarjetaPieza(p)).join('')}</div>`;
 }
 
@@ -343,15 +394,16 @@ function vistaPieza(id) {
   const p = pieza(id);
   if (!p) return noEncontrado();
   const lugar = ubicacion(p.ubicacion_id);
-  const usos = mesasDePieza(id);
+  const enMesas = mesasDePieza(id), usos = usosDePieza(id);
   const colores = (p.colores || []).map(c => `<span class="chip" style="min-height:36px;padding:4px 12px"><span class="punto" style="background:${FONDO_COLOR[c] || '#ccc'}"></span>${esc(c)}</span>`).join(' ');
   return `<div class="pagina">
     ${cabecera('', { volver: true, derecha: `<a class="btn secundario pequeno" href="#/pieza/${id}/editar">Editar</a>` })}
-    ${galeria(p.fotos, emojiDe(p))}
+    ${galeria(p.fotos, iconoDe(p))}
     <h1 class="titulo-detalle">${esc(p.nombre)}</h1>
     <div class="datos">
-      ${p.tipo ? dato('Tipo', `${emojiDe(p)} ${esc(p.tipo)}`) : ''}
-      ${dato('Cantidad', plural(p.cantidad || 1, 'unidad', 'unidades'))}
+      ${p.tipo ? dato('Tipo', `${iconoDe(p)} ${esc(p.tipo)}`) : ''}
+      ${!POR_SERVICIO.has(p.tipo) ? dato('Cantidad', plural(p.cantidad || 1, 'unidad', 'unidades'))
+        : p.cantidad > 1 ? dato('Cantidad', `Para ${p.cantidad} personas`) : ''}
       ${p.marca ? dato('Marca', esc(p.marca)) : ''}
       ${colores ? dato('Colores', `<div class="chips envolver">${colores}</div>`) : ''}
       ${dato('Dónde está', lugar ? `<a href="#/lugar/${lugar.id}">${esc(lugar.nombre)}</a>` : '<span style="color:var(--muted)">Sin indicar</span>')}
@@ -359,22 +411,29 @@ function vistaPieza(id) {
     </div>
     ${(() => {
       const faltan = estado.deseos.filter(d => d.pieza_id === id);
-      return faltan.length ? `<h2 class="seccion">🛍️ Lo que te falta</h2><div class="lista">${faltan.map(filaDeseo).join('')}</div>
+      return faltan.length ? `<h2 class="seccion">${ICONOS.bolsa} Lo que te falta</h2><div class="lista">${faltan.map(filaDeseo).join('')}</div>
         <div style="height:10px"></div><a class="btn secundario" href="#/deseo/nueva/${id}">＋ Apuntar algo más que falta</a>`
-        : `<div style="height:16px"></div><a class="btn secundario" href="#/deseo/nueva/${id}">🛍️ Apuntar algo que falta (rotas, para completar…)</a>`;
+        : `<div style="height:16px"></div><a class="btn secundario" href="#/deseo/nueva/${id}">${ICONOS.bolsa} Apuntar algo que falta (rotas, para completar…)</a>`;
     })()}
     <h2 class="seccion">En sus mesas</h2>
-    <p class="subtitulo">${usos.length ? `Usada ${usos.length === 1 ? 'una vez' : usos.length + ' veces'} · la última, ${fechaLarga(usos[0].fecha)}` : 'Todavía no la has usado en ninguna mesa.'}</p>
-    <div class="lista">${usos.map(filaMesa).join('')}</div>
+    <p class="subtitulo">${usos.length ? `Usada ${usos.length === 1 ? 'una vez' : usos.length + ' veces'} · la última, ${fechaLarga(usos[0].fecha)}` : enMesas.length ? 'Aún no la has usado, pero ya la tienes pensada para una mesa.' : 'Todavía no la has usado en ninguna mesa.'}</p>
+    <div class="lista">${enMesas.map(filaMesa).join('')}</div>
     <div class="botonera"><button class="btn peligro" data-accion="borrar-pieza" data-id="${id}">Borrar esta pieza</button></div>
   </div>${navegacion('coleccion')}`;
 }
 const dato = (et, val) => `<div class="dato"><div class="et">${et}</div><div class="val">${val}</div></div>`;
-function galeria(fotos, emoji) {
-  if (!fotos?.length) return `<div class="galeria"><div class="sin-foto">${emoji}</div></div>`;
+// Portada de una mesa sin fotos: las de sus piezas
+function mosaico(piezas) {
+  const fotos = piezas.map(p => p.fotos?.[0]).filter(Boolean).slice(0, 4);
+  if (!fotos.length) return galeria([], ICONOS.mesa);
+  return `<div class="mosaico n${fotos.length}">${fotos.map(f => `<img data-foto="${esc(f)}" alt="">`).join('')}</div>`;
+}
+function galeria(fotos, icono) {
+  if (!fotos?.length) return `<div class="galeria"><div class="sin-foto">${icono}</div></div>`;
   return `<div class="galeria ${fotos.length === 1 ? 'una' : ''}">${fotos.map(f => `<img data-foto="${esc(f)}" data-accion="ver-foto" alt="">`).join('')}</div>`;
 }
 
+const preguntaCantidad = tipo => (POR_SERVICIO.has(tipo) ? '¿Para cuántas personas es?' : '¿Cuántas hay?');
 function vistaFormPieza(id) {
   const p = id ? pieza(id) : null;
   if (id && !p) return noEncontrado();
@@ -393,9 +452,9 @@ function vistaFormPieza(id) {
     <div class="campo"><label for="f-nombre">Nombre <span class="ayuda">— cómo la llamas tú</span></label>
       <input class="entrada" id="f-nombre" data-campo="nombre" value="${esc(b.nombre)}" placeholder="Ej.: Vajilla de flores de la abuela" autocapitalize="sentences"></div>
     <div class="campo"><span class="et">¿Qué es?</span><div class="chips envolver" id="tipos">
-      ${TIPOS.map(([t, e]) => `<button class="chip ${b.tipo === t ? 'sel' : ''}" data-accion="elegir-tipo" data-v="${esc(t)}">${e} ${esc(t)}</button>`).join('')}
+      ${TIPOS.map(([t]) => `<button class="chip ${b.tipo === t ? 'sel' : ''}" data-accion="elegir-tipo" data-v="${esc(t)}">${ICONO_TIPO[t]} ${esc(t)}</button>`).join('')}
     </div></div>
-    <div class="campo"><span class="et">¿Cuántas hay?</span><div class="contador">
+    <div class="campo"><span class="et" id="etCantidad">${preguntaCantidad(b.tipo)}</span><div class="contador">
       <button data-accion="cantidad" data-v="-1" aria-label="Una menos">−</button>
       <span class="num" id="cantidad">${b.cantidad}</span>
       <button data-accion="cantidad" data-v="1" aria-label="Una más">＋</button>
@@ -428,7 +487,7 @@ function editorFotos() {
     </div>`).join('') +
     `<label class="thumb anadir ${b.fotos.length ? '' : 'grande'}">
       <input type="file" accept="image/*" multiple hidden id="entradaFoto">
-      <span><span class="ico">📷</span>${b.fotos.length ? 'Otra foto' : 'Hacer o elegir una foto'}</span>
+      <span><span class="ico">${ICONOS.camara}</span>${b.fotos.length ? 'Otra foto' : 'Hacer o elegir una foto'}</span>
     </label>`;
 }
 
@@ -436,7 +495,7 @@ function filaMesa(m) {
   const portada = m.fotos?.[0] || (m.pieza_ids || []).map(pieza).find(p => p?.fotos?.length)?.fotos[0];
   const n = (m.pieza_ids || []).filter(pieza).length;
   return `<a class="fila" href="#/mesa/${m.id}">
-    <div class="miniatura">${fotoOEmoji(portada, '🕯️')}</div>
+    <div class="miniatura">${fotoOIcono(portada, ICONOS.mesa)}</div>
     <div class="txt"><div class="nombre">${esc(m.titulo)}</div>
       <div class="meta">${fechaLarga(m.fecha)}${n ? ' · ' + plural(n, 'pieza', 'piezas') : ''}</div>
       ${selloMesa(m)}</div>
@@ -446,9 +505,9 @@ function filaMesa(m) {
 function selloMesa(m) {
   if (esProxima(m)) {
     const d = diasHasta(m.fecha);
-    return `<span class="sello proxima">📅 ${d <= 0 ? 'Hoy' : d === 1 ? 'Mañana' : `Dentro de ${d} días`}${m.comensales ? ` · ${m.comensales} comensales` : ''}</span>`;
+    return `<span class="sello proxima">${ICONOS.calendario} ${d <= 0 ? 'Hoy' : d === 1 ? 'Mañana' : `En ${d} días`}${m.comensales ? ` · ${m.comensales} comensales` : ''}</span>`;
   }
-  return m.publicada_at ? '<span class="sello publicada">📷 Publicada</span>' : '<span class="sello">Sin publicar</span>';
+  return m.publicada_at ? `<span class="sello publicada">${ICONOS.camara} Publicada</span>` : '<span class="sello">Sin publicar</span>';
 }
 
 function vistaMesas() {
@@ -459,14 +518,14 @@ function vistaMesas() {
     ${cabecera('Mis mesas')}
     <p class="subtitulo">Cada mesa que montas, con sus fotos y lo que usaste.</p>
     ${estado.porRevisar.length ? `<a class="aviso-revisar" href="#/revisar">
-      <span class="ico">📥</span><span><b>${plural(estado.porRevisar.length, 'publicación', 'publicaciones')} de Instagram por revisar</b><br>
+      <span class="ico">${ICONOS.bandeja}</span><span><b>${plural(estado.porRevisar.length, 'publicación', 'publicaciones')} de Instagram por revisar</b><br>
       Toca aquí para decidir cuáles son mesas ›</span></a>` : ''}
     <div class="botonera" style="margin-top:0">
       <a class="btn" href="#/mesa/nueva">＋ Apuntar una mesa que ya monté</a>
       <a class="btn secundario" href="#/mesa/planificar">Planificar una próxima mesa</a>
     </div>
     ${estado.mesas.length ? `<div style="height:14px"></div>
-      <input class="buscador" id="buscarMesas" type="search" placeholder="Buscar: Navidad, tía Carmen, Cartuja…" value="${esc(filtro.textoMesas)}" autocomplete="off">
+      <input class="buscador" id="buscarMesas" type="search" placeholder="Buscar: Navidad, Carmen…" value="${esc(filtro.textoMesas)}" autocomplete="off">
       <div class="chips">${opciones.map(([k, t]) =>
       `<button class="chip ${filtro.mesas === k ? 'sel' : ''}" data-accion="filtrar-mesas" data-v="${k}">${t}</button>`).join('')}</div>` : ''}
     <div id="listaMesas">${listaMesas()}</div>
@@ -478,20 +537,20 @@ function coincideMesa(m, texto) {
   return normal(texto).trim().split(/\s+/).every(palabra => todo.includes(palabra));
 }
 function listaMesas() {
-  if (!estado.mesas.length) return `<div class="vacio"><div class="ico">🕯️</div>Aún no has apuntado ninguna mesa.</div>`;
+  if (!estado.mesas.length) return `<div class="vacio"><div class="ico">${ICONOS.vela}</div>Aún no has apuntado ninguna mesa.</div>`;
   const q = filtro.textoMesas.trim();
   const porFiltro = m => filtro.mesas === 'todas' || (filtro.mesas === 'publicadas') === !!m.publicada_at;
   let html = '';
   if (q) {
     const lista = estado.mesas.filter(m => coincideMesa(m, q) && porFiltro(m));
     return lista.length ? `<div class="lista">${lista.map(filaMesa).join('')}</div>`
-      : `<div class="vacio"><div class="ico">🔍</div>No hay ninguna mesa que coincida.</div>`;
+      : `<div class="vacio"><div class="ico">${ICONOS.lupa}</div>No hay ninguna mesa que coincida.</div>`;
   }
   const proximas = estado.mesas.filter(esProxima).sort((a, b) => a.fecha.localeCompare(b.fecha));
-  if (proximas.length) html += `<h2 class="seccion">📅 Próximas</h2><div class="lista">${proximas.map(filaMesa).join('')}</div>
-    <h2 class="seccion">🕯️ Montadas</h2>`;
+  if (proximas.length) html += `<h2 class="seccion">${ICONOS.calendario} Próximas</h2><div class="lista">${proximas.map(filaMesa).join('')}</div>
+    <h2 class="seccion">${ICONOS.vela} Montadas</h2>`;
   const lista = estado.mesas.filter(m => !esProxima(m) && porFiltro(m));
-  if (!lista.length) return html + `<div class="vacio"><div class="ico">${filtro.mesas === 'pendientes' ? '🎉' : '📷'}</div>${filtro.mesas === 'pendientes' ? '¡Las tienes todas publicadas!' : filtro.mesas === 'publicadas' ? 'Aún no has marcado ninguna como publicada.' : 'Aún no has apuntado ninguna mesa montada.'}</div>`;
+  if (!lista.length) return html + `<div class="vacio"><div class="ico">${filtro.mesas === 'pendientes' ? ICONOS.hecho : ICONOS.camara}</div>${filtro.mesas === 'pendientes' ? '¡Las tienes todas publicadas!' : filtro.mesas === 'publicadas' ? 'Aún no has marcado ninguna como publicada.' : 'Aún no has apuntado ninguna mesa montada.'}</div>`;
   return html + `<div class="lista">${lista.map(filaMesa).join('')}</div>`;
 }
 const enlaceSeguro = url => /^https?:\/\//i.test(url || '') ? url : '';
@@ -504,10 +563,10 @@ function listaParaSacar(m) {
   const grupos = {};
   piezas.forEach(p => { const k = ubicacion(p.ubicacion_id)?.nombre || 'Sin lugar indicado'; (grupos[k] ||= []).push(p); });
   const listos = piezas.filter(p => hechos.has(p.id)).length;
-  return `<h2 class="seccion">🧺 Lista para sacar</h2>
-    <p class="subtitulo">${listos === piezas.length ? '¡Todo listo! 🎉' : `Toca cada cosa al sacarla del armario · ${listos} de ${piezas.length}`}</p>
+  return `<h2 class="seccion">${ICONOS.hecho} Lista para sacar</h2>
+    <p class="subtitulo">${listos === piezas.length ? '¡Todo listo!' : `Toca cada cosa al sacarla del armario · ${listos} de ${piezas.length}`}</p>
     ${Object.entries(grupos).sort(([a], [b]) => a.localeCompare(b, 'es')).map(([lugar, ps]) => `<div class="grupo-sacar">
-      <div class="lugar">🏠 ${esc(lugar)}</div>
+      <div class="lugar">${ICONOS.casa} ${esc(lugar)}</div>
       ${ps.map(p => `<button class="check-fila ${hechos.has(p.id) ? 'hecho' : ''}" data-accion="marcar-sacado" data-mesa="${m.id}" data-id="${p.id}">
         <span class="caja">✓</span><span>${esc(p.nombre)}${p.cantidad > 1 ? ` <span class="ayuda">(${p.cantidad})</span>` : ''}</span></button>`).join('')}
     </div>`).join('')}`;
@@ -517,10 +576,10 @@ function vistaMesa(id) {
   const m = mesa(id);
   if (!m) return noEncontrado();
   const piezas = (m.pieza_ids || []).map(pieza).filter(Boolean);
-  const futura = !!m.fecha && m.fecha >= hoy();
+  const futura = esProxima(m);
   return `<div class="pagina">
     ${cabecera('', { volver: true, derecha: `<a class="btn secundario pequeno" href="#/mesa/${id}/editar">Editar</a>` })}
-    ${galeria(m.fotos, futura ? '📅' : '🕯️')}
+    ${m.fotos?.length ? galeria(m.fotos) : mosaico(piezas)}
     <h1 class="titulo-detalle">${esc(m.titulo)}</h1>
     ${esProxima(m) ? `<p style="margin-top:-6px">${selloMesa(m)}</p>` : ''}
     <div class="datos">
@@ -528,7 +587,7 @@ function vistaMesa(id) {
       ${m.comensales ? dato('Comensales', m.comensales) : ''}
       ${m.invitados ? dato('Invitados', esc(m.invitados)) : ''}
       ${esProxima(m) ? '' : dato('Instagram', m.publicada_at
-        ? `📷 Publicada el ${fechaLarga(m.publicada_at)}${enlaceSeguro(m.instagram_url) ? `<br><a href="${esc(m.instagram_url)}" target="_blank" rel="noopener">Ver la publicación ›</a>` : ''}`
+        ? `${ICONOS.camara} Publicada el ${fechaLarga(m.publicada_at)}${enlaceSeguro(m.instagram_url) ? `<br><a href="${esc(m.instagram_url)}" target="_blank" rel="noopener">Ver la publicación ›</a>` : ''}`
         : `<span style="color:var(--muted)">Sin publicar todavía</span>`)}
       ${m.notas ? dato('Notas', `<div class="notas">${esc(m.notas)}</div>`) : ''}
     </div>
@@ -551,13 +610,14 @@ function vistaFormMesa(id, planificar = false) {
       clave, id: m?.id,
       titulo: m?.titulo || '', fecha: m?.fecha || (planificar ? sumarDias(hoy(), 7) : hoy()),
       invitados: m?.invitados || '', notas: m?.notas || '', comensales: m?.comensales || 0,
+      futura: planificar || !!(m && esProxima(m)),
       pieza_ids: [...(m?.pieza_ids || [])].filter(pieza),
       publicada: !!m?.publicada_at, publicada_at: m?.publicada_at || '', instagram_url: m?.instagram_url || '',
       fotos: (m?.fotos || []).map(ruta => ({ ruta })), fotosQuitadas: [],
     };
   }
   const b = borrador;
-  const futura = planificar || (m && esProxima(m));
+  const futura = b.futura;
   const fotos = `<div class="campo"><span class="et">Fotos de la mesa${futura ? ' <span class="ayuda">— añádelas cuando esté montada</span>' : ''}</span>
     <div class="fotos-editor" id="fotosEditor">${editorFotos()}</div></div>`;
   return `<div class="pagina sin-nav">
@@ -588,7 +648,7 @@ function bloqueInstagram() {
   const b = borrador;
   return `<div class="chips envolver">
       <button class="chip ${!b.publicada ? 'sel' : ''}" data-accion="marcar-publicada" data-v="no">Todavía no</button>
-      <button class="chip ${b.publicada ? 'sel' : ''}" data-accion="marcar-publicada" data-v="si">📷 Sí, ya está publicada</button>
+      <button class="chip ${b.publicada ? 'sel' : ''}" data-accion="marcar-publicada" data-v="si">${ICONOS.camara} Sí, ya está publicada</button>
     </div>
     ${b.publicada ? `
       <div class="campo"><label for="f-publicada">¿Cuándo la publicaste?</label>
@@ -600,7 +660,7 @@ function bloqueInstagram() {
 function piezasDeBorrador() {
   const ps = borrador.pieza_ids.map(pieza).filter(Boolean);
   return `${avisoFaltas(borrador.pieza_ids, borrador.comensales)}${ps.length ? `<div class="mini-rejilla">${ps.map(p => `<div class="thumb">
-      ${p.fotos?.[0] ? `<img data-foto="${esc(p.fotos[0])}" alt="">` : `<span class="emoji">${emojiDe(p)}</span>`}
+      ${p.fotos?.[0] ? `<img data-foto="${esc(p.fotos[0])}" alt="">` : `<span class="icono">${iconoDe(p)}</span>`}
       <button data-accion="quitar-pieza-mesa" data-id="${p.id}" aria-label="Quitar ${esc(p.nombre)}">✕</button>
     </div>`).join('')}</div>` : ''}
     <button class="btn secundario" data-accion="abrir-selector">${ps.length ? `Cambiar piezas (${ps.length})` : '＋ Elegir de mi colección'}</button>`;
@@ -615,13 +675,13 @@ function vistaLugares() {
     <div class="lista">
       ${estado.ubicaciones.map(u => {
         const n = estado.piezas.filter(p => p.ubicacion_id === u.id).length;
-        return `<a class="fila simple" href="#/lugar/${u.id}"><div class="txt"><div class="nombre">🏠 ${esc(u.nombre)}</div>
+        return `<a class="fila simple" href="#/lugar/${u.id}"><div class="txt"><div class="nombre">${ICONOS.casa} ${esc(u.nombre)}</div>
           <div class="meta">${plural(n, 'pieza', 'piezas')}</div></div><div class="flecha">›</div></a>`;
       }).join('')}
-      ${sinLugar ? `<a class="fila simple" href="#/lugar/ninguno"><div class="txt"><div class="nombre">❓ Sin lugar indicado</div>
+      ${sinLugar ? `<a class="fila simple" href="#/lugar/ninguno"><div class="txt"><div class="nombre">${ICONOS.duda} Sin lugar indicado</div>
         <div class="meta">${plural(sinLugar, 'pieza', 'piezas')}</div></div><div class="flecha">›</div></a>` : ''}
     </div>
-    ${!estado.ubicaciones.length ? `<div class="vacio"><div class="ico">🏠</div>Añade los muebles, armarios o cajas<br>donde guardas tus cosas.</div>` : ''}
+    ${!estado.ubicaciones.length ? `<div class="vacio"><div class="ico">${ICONOS.casa}</div>Añade los muebles, armarios o cajas<br>donde guardas tus cosas.</div>` : ''}
     <div class="botonera" style="margin-top:48px">
       ${backend.demo ? '' : `<button class="btn peligro" data-accion="salir">Cerrar sesión</button>`}
     </div>
@@ -635,7 +695,7 @@ function vistaLugar(id) {
   return `<div class="pagina">
     ${cabecera(u.nombre, { volver: true, derecha: id === 'ninguno' ? '' : `<button class="btn secundario pequeno" data-accion="renombrar-lugar" data-id="${id}">Cambiar nombre</button>` })}
     <p class="subtitulo">${plural(piezas.length, 'pieza guardada aquí', 'piezas guardadas aquí')}</p>
-    ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p)).join('')}</div>` : ''}
+    ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p, { meta: `${p.cantidad > 1 ? p.cantidad + ' · ' : ''}${esc(p.tipo || '')}` })).join('')}</div>` : ''}
     ${id === 'ninguno' ? '' : `<div class="botonera"><button class="btn peligro" data-accion="borrar-lugar" data-id="${id}">Borrar este lugar</button></div>`}
   </div>${navegacion('lugares')}`;
 }
@@ -646,13 +706,13 @@ function vistaRevisar() {
   const deshacer = ultimaDecision ? `<button class="btn peligro" style="color:var(--accent)" data-accion="revisar-deshacer">↶ Deshacer la anterior</button>` : '';
   if (!m) return `<div class="pagina">
     ${cabecera('Revisar Instagram', { volver: true })}
-    <div class="vacio"><div class="ico">🎉</div><b>¡Terminado!</b><br>Ya has revisado todas tus publicaciones.<br>Las mesas están en «Mis mesas».</div>
+    <div class="vacio"><div class="ico">${ICONOS.hecho}</div><b>¡Terminado!</b><br>Ya has revisado todas tus publicaciones.<br>Las mesas están en «Mis mesas».</div>
     <div class="botonera"><a class="btn" href="#/mesas">Ver mis mesas</a>${deshacer}</div>
   </div>${navegacion('mesas')}`;
   return `<div class="pagina">
     ${cabecera('¿Es una mesa?', { volver: true })}
     <p class="subtitulo">${plural(estado.porRevisar.length, 'publicación', 'publicaciones')} por revisar · publicada el ${fechaLarga(m.fecha)}</p>
-    ${galeria(m.fotos, '📷')}
+    ${galeria(m.fotos, ICONOS.camara)}
     ${m.notas ? `<div class="pie-foto notas">${esc(m.notas)}</div>` : ''}
     <div class="campo"><label for="f-rev-titulo">Nombre de la mesa <span class="ayuda">— cámbialo si quieres</span></label>
       <input class="entrada" id="f-rev-titulo" value="${esc(m.titulo)}" autocapitalize="sentences"></div>
@@ -668,46 +728,46 @@ function vistaRevisar() {
 
 // ---------- Ideas ----------
 function ultimoUso(p) {
-  return mesasDePieza(p.id).reduce((max, m) => (m.fecha && m.fecha > max ? m.fecha : max), '');
+  return usosDePieza(p.id).reduce((max, m) => (m.fecha && m.fecha > max ? m.fecha : max), '');
 }
 function vistaIdeas() {
   const hoyStr = hoy(), anio = Number(hoyStr.slice(0, 4));
   const haceUnAnio = `${anio - 1}${hoyStr.slice(4)}`;
 
-  // Tal día como hoy: mesas de años anteriores en torno a esta fecha (±10 días)
+  // Otros años por estas fechas: mesas de hace un año o más, ±10 días en el calendario
   const diaDelAnio = f => { const d = new Date(f + 'T00:00:00'); return (Date.UTC(2001, d.getMonth(), d.getDate()) - Date.UTC(2001, 0, 1)) / 864e5; };
   const hoyDia = diaDelAnio(hoyStr);
-  const recuerdos = estado.mesas.filter(m => m.fecha && m.fecha.slice(0, 4) < hoyStr.slice(0, 4) &&
+  const recuerdos = estado.mesas.filter(m => m.fecha && diasHasta(m.fecha) < -300 &&
     Math.min(Math.abs(diaDelAnio(m.fecha) - hoyDia), 365 - Math.abs(diaDelAnio(m.fecha) - hoyDia)) <= 10);
 
-  // Piezas olvidadas: nunca usadas, o la última vez hace más de un año
+  // Piezas olvidadas: nunca usadas, o la última vez hace más de un año, y sin mesa prevista
   const conUso = estado.piezas.map(p => ({ p, ultimo: ultimoUso(p) }));
-  const olvidadas = conUso.filter(x => !x.ultimo || x.ultimo < haceUnAnio)
+  const olvidadas = conUso.filter(x => (!x.ultimo || x.ultimo < haceUnAnio) && !mesasDePieza(x.p.id).some(esProxima))
     .sort((a, b) => (a.ultimo || '').localeCompare(b.ultimo || ''));
 
   // Imprescindibles: las más usadas
-  const usos = estado.piezas.map(p => ({ p, n: mesasDePieza(p.id).length })).filter(x => x.n > 0)
+  const usos = estado.piezas.map(p => ({ p, n: usosDePieza(p.id).length })).filter(x => x.n > 0)
     .sort((a, b) => b.n - a.n).slice(0, 10);
 
   return `<div class="pagina">
     ${cabecera('Ideas')}
     <p class="subtitulo">Inspiración para tus próximas mesas.</p>
-    <h2 class="seccion">🛍️ Lo que busco</h2>
+    <h2 class="seccion">${ICONOS.bolsa} Lo que busco</h2>
     <p class="subtitulo">${estado.deseos.length ? 'Míralo cuando vayas a un mercadillo o a una tienda.' : 'Apunta lo que te falta o lo que te gustaría encontrar.'}</p>
     ${estado.deseos.length ? `<div class="lista" style="margin-bottom:12px">${estado.deseos.map(filaDeseo).join('')}</div>` : ''}
     <a class="btn secundario" href="#/deseo/nueva">＋ Apuntar algo que busco</a>
-    ${recuerdos.length ? `<h2 class="seccion">📅 Tal día como hoy</h2>
-      <p class="subtitulo">Mesas que montaste por estas fechas otros años.</p>
+    ${recuerdos.length ? `<h2 class="seccion">${ICONOS.calendario} Otros años por estas fechas</h2>
+      <p class="subtitulo">Mesas que montaste por estos días hace un año o más.</p>
       <div class="lista">${recuerdos.map(filaMesa).join('')}</div>` : ''}
-    <h2 class="seccion">💤 Piezas olvidadas</h2>
+    <h2 class="seccion">${ICONOS.luna} Piezas olvidadas</h2>
     ${olvidadas.length ? `<p class="subtitulo">${plural(olvidadas.length, 'pieza lleva', 'piezas llevan')} más de un año sin salir en una mesa (o no ha salido nunca). ¿Les das una oportunidad?</p>
       <div class="carrusel">${olvidadas.slice(0, 24).map(x => tarjetaPieza(x.p, { meta: x.ultimo ? 'Última vez: ' + mesCorto(x.ultimo) : 'Nunca en una mesa' })).join('')}</div>`
-      : `<p class="subtitulo">${estado.piezas.length ? '¡Ninguna! Has usado todas tus piezas en el último año. 👏' : 'Aquí aparecerán las piezas que llevas tiempo sin usar.'}</p>`}
-    <h2 class="seccion">⭐ Tus imprescindibles</h2>
+      : `<p class="subtitulo">${estado.piezas.length ? '¡Ninguna! Has usado todas tus piezas en el último año.' : 'Aquí aparecerán las piezas que llevas tiempo sin usar.'}</p>`}
+    <h2 class="seccion">${ICONOS.estrella} Tus imprescindibles</h2>
     ${usos.length ? `<p class="subtitulo">Las piezas que más sacas.</p>
       <div class="carrusel">${usos.map(x => tarjetaPieza(x.p, { meta: `Usada ${x.n === 1 ? 'una vez' : x.n + ' veces'}` })).join('')}</div>`
       : `<p class="subtitulo">Cuando apuntes mesas con sus piezas, aquí verás las que más usas.</p>`}
-    <h2 class="seccion">💡 Mi tablero de inspiración</h2>
+    <h2 class="seccion">${ICONOS.idea} Mi tablero de inspiración</h2>
     <p class="subtitulo">Guarda mesas que te gusten: capturas de Instagram, revistas, escaparates…</p>
     <a class="btn secundario" href="#/inspiracion/nueva">＋ Guardar una inspiración</a>
     ${estado.inspiraciones.length ? `<div class="rejilla">${estado.inspiraciones.map(tarjetaInspiracion).join('')}</div>` : ''}
@@ -717,7 +777,7 @@ function filaDeseo(d) {
   const p = pieza(d.pieza_id);
   const foto = d.fotos?.[0] || p?.fotos?.[0];
   return `<a class="fila" href="#/deseo/${d.id}/editar">
-    <div class="miniatura">${fotoOEmoji(foto, '🛍️')}</div>
+    <div class="miniatura">${fotoOIcono(foto, ICONOS.bolsa)}</div>
     <div class="txt"><div class="nombre">${esc(d.descripcion)}</div>
       ${p ? `<div class="meta">Para completar: ${esc(p.nombre)}</div>` : ''}
       ${d.notas ? `<div class="meta">${esc(d.notas)}</div>` : ''}</div>
@@ -751,14 +811,14 @@ function vistaFormDeseo(id, piezaId) {
       <div class="fotos-editor" id="fotosEditor">${editorFotos()}</div></div>
     <div class="botonera">
       <button class="btn" data-accion="guardar-deseo">Guardar</button>
-      ${id ? `<button class="btn secundario" data-accion="conseguido-deseo" data-id="${id}">🎉 ¡Ya lo tengo!</button>` : ''}
+      ${id ? `<button class="btn secundario" data-accion="conseguido-deseo" data-id="${id}">${ICONOS.hecho} ¡Ya lo tengo!</button>` : ''}
       <button class="btn secundario" data-accion="volver">Cancelar</button>
     </div>
   </div>`;
 }
 function tarjetaInspiracion(i) {
   return `<button class="tarjeta" data-accion="ir" data-href="#/inspiracion/${i.id}">
-    <div class="foto">${fotoOEmoji(i.fotos?.[0], '💡')}</div>
+    <div class="foto">${fotoOIcono(i.fotos?.[0], ICONOS.idea)}</div>
     ${i.nota ? `<div class="txt"><div class="nombre" style="font-weight:500">${esc(i.nota)}</div></div>` : ''}
   </button>`;
 }
@@ -767,7 +827,7 @@ function vistaInspiracion(id) {
   if (!i) return noEncontrado();
   return `<div class="pagina">
     ${cabecera('', { volver: true, derecha: `<a class="btn secundario pequeno" href="#/inspiracion/${id}/editar">Editar</a>` })}
-    ${galeria(i.fotos, '💡')}
+    ${galeria(i.fotos, ICONOS.idea)}
     ${i.nota ? `<p class="notas" style="font-size:20px">${esc(i.nota)}</p>` : ''}
     ${enlaceSeguro(i.enlace) ? `<a class="btn secundario" href="${esc(i.enlace)}" target="_blank" rel="noopener">Abrir el enlace original ›</a>` : ''}
     <p class="subtitulo" style="margin-top:16px">Guardada el ${fechaLarga((i.created_at || '').slice(0, 10) || null)}</p>
@@ -798,7 +858,7 @@ function vistaFormInspiracion(id) {
   </div>`;
 }
 
-const noEncontrado = () => `<div class="pagina">${cabecera('', { volver: true })}<div class="vacio"><div class="ico">🤷</div>Esto ya no existe.</div></div>${navegacion('')}`;
+const noEncontrado = () => `<div class="pagina">${cabecera('', { volver: true })}<div class="vacio"><div class="ico">${ICONOS.duda}</div>Esto ya no existe.</div></div>${navegacion('')}`;
 
 // =====================================================================
 //  Selector de piezas (pantalla completa encima del formulario de mesa)
@@ -809,7 +869,7 @@ function abrirSelector() {
   capa.className = 'capa'; capa.id = 'selector';
   capa.innerHTML = `<div class="pagina sin-nav" style="padding-bottom:0">
       <div class="cabecera"><h1>Elige las piezas</h1></div>
-      <p class="subtitulo">Toca las que usaste en esta mesa.</p>
+      <p class="subtitulo">${borrador.futura ? 'Toca las que vas a usar.' : 'Toca las que usaste en esta mesa.'}</p>
       <input class="buscador" id="buscarSelector" type="search" placeholder="Buscar…" autocomplete="off">
       <div id="resultadosSelector">${resultadosSelector()}</div>
     </div>
@@ -843,7 +903,9 @@ function verFoto(src) {
 //  Rutas y pintado
 // =====================================================================
 function pintar() {
-  const ruta = location.hash.replace(/^#/, '') || '/';
+  const ruta = rutaActual();
+  // Cada entrada del historial recuerda de qué pantalla se venía
+  if (!history.state) history.replaceState({ previa: rutaAnterior }, '');
   const partes = ruta.split('/').filter(Boolean);
   const esForm = partes.at(-1) === 'editar' || ['nueva', 'planificar'].includes(partes[1]);
   if (!esForm) borrador = null;
@@ -875,6 +937,7 @@ function pintar() {
     else if (a === 'lugar') html = vistaLugar(b);
     else html = noEncontrado();
   }
+  if (esForm && borrador && !borrador.inicial) { borrador.ruta = ruta; borrador.inicial = huella(borrador); }
   $app.innerHTML = (backend?.demo && sesion ? `<div class="aviso-demo">Modo prueba · los datos solo se guardan en este navegador</div>` : '') + html;
   if (ruta !== rutaAnterior) window.scrollTo(0, 0);
   rutaAnterior = ruta;
@@ -882,6 +945,27 @@ function pintar() {
 }
 
 const ir = h => { location.hash = h; };
+const rutaActual = () => location.hash.replace(/^#/, '') || '/';
+// Cambia de pantalla sin dejar la actual en el historial
+function sustituir(hash) {
+  history.replaceState({ previa: history.state?.previa ?? null }, '', hash);
+  pintar();
+}
+const retroceder = () => (history.state?.previa ? history.back() : sustituir('#/'));
+
+// Aviso antes de perder lo escrito en un formulario
+const huella = b => JSON.stringify({ ...b, inicial: undefined, ruta: undefined });
+const sinGuardar = () => !!borrador?.inicial && huella(borrador) !== borrador.inicial;
+const puedeSalir = () => !sinGuardar() || confirm('¿Salir sin guardar? Se perderá lo que has puesto.');
+
+// Tras guardar: vuelve a la ficha si se venía de ella; si no, la pone en lugar del formulario
+function trasGuardar(b, hash) {
+  const sigueAqui = rutaActual() === b.ruta;
+  if (borrador === b) borrador = null;
+  if (!sigueAqui) pintar();
+  else if (!hash || history.state?.previa === hash.slice(1)) retroceder();
+  else sustituir(hash);
+}
 
 // =====================================================================
 //  Acciones (un único escuchador para toda la app)
@@ -889,7 +973,7 @@ const ir = h => { location.hash = h; };
 const acciones = {
   recargar: () => location.reload(),
   ir: el => ir(el.dataset.href),
-  volver: () => (history.length > 1 ? history.back() : ir('#/')),
+  volver: () => { if (puedeSalir()) { borrador = null; retroceder(); } },
   'filtrar-tipo': el => {
     filtro.tipo = el.dataset.v || null;
     document.querySelectorAll('[data-accion="filtrar-tipo"]').forEach(c => c.classList.toggle('sel', (c.dataset.v || null) === filtro.tipo));
@@ -900,6 +984,7 @@ const acciones = {
   'elegir-tipo': el => {
     borrador.tipo = borrador.tipo === el.dataset.v ? '' : el.dataset.v;
     document.querySelectorAll('#tipos .chip').forEach(c => c.classList.toggle('sel', c.dataset.v === borrador.tipo));
+    document.getElementById('etCantidad').textContent = preguntaCantidad(borrador.tipo);
   },
   'elegir-color': el => {
     const c = el.dataset.v, i = borrador.colores.indexOf(c);
@@ -919,7 +1004,7 @@ const acciones = {
 
   'guardar-pieza': el => guardar(el, async () => {
     const b = borrador;
-    const rutas = await subirFotosBorrador();
+    const rutas = await subirFotos(b);
     const fila = {
       nombre: b.nombre.trim() || b.tipo || 'Sin nombre', tipo: b.tipo || null, marca: b.marca.trim() || null,
       cantidad: b.cantidad, colores: b.colores, ubicacion_id: b.ubicacion_id || null, notas: b.notas.trim() || null,
@@ -929,9 +1014,8 @@ const acciones = {
     const guardada = await backend.guardar('piezas', fila);
     await backend.borrarFotos(b.fotosQuitadas).catch(() => {});
     reemplazar(estado.piezas, guardada);
-    borrador = null;
     aviso('Guardado ✓');
-    location.replace('#/pieza/' + guardada.id);
+    trasGuardar(b, '#/pieza/' + guardada.id);
   }),
   'borrar-pieza': async el => {
     const p = pieza(el.dataset.id);
@@ -941,7 +1025,7 @@ const acciones = {
       await backend.borrarFotos(p.fotos || []).catch(() => {});
       estado.piezas = estado.piezas.filter(x => x.id !== p.id);
       aviso('Borrada');
-      history.back();
+      retroceder();
     } catch (e) { fallo(e); }
   },
 
@@ -960,7 +1044,7 @@ const acciones = {
   },
   'guardar-mesa': el => guardar(el, async () => {
     const b = borrador;
-    const rutas = await subirFotosBorrador();
+    const rutas = await subirFotos(b);
     const fila = {
       titulo: b.titulo.trim() || 'Mesa sin título', fecha: b.fecha || null, invitados: b.invitados.trim() || null,
       notas: b.notas.trim() || null, fotos: rutas, pieza_ids: b.pieza_ids, updated_at: new Date().toISOString(),
@@ -972,9 +1056,8 @@ const acciones = {
     const guardada = await backend.guardar('mesas', fila);
     await backend.borrarFotos(b.fotosQuitadas).catch(() => {});
     reemplazar(estado.mesas, guardada); ordenar();
-    borrador = null;
     aviso('Guardado ✓');
-    location.replace('#/mesa/' + guardada.id);
+    trasGuardar(b, '#/mesa/' + guardada.id);
   }),
   'revisar-si': el => guardar(el, async () => {
     const m = estado.porRevisar[0];
@@ -1038,48 +1121,46 @@ const acciones = {
       await backend.borrarFotos(m.fotos || []).catch(() => {});
       estado.mesas = estado.mesas.filter(x => x.id !== m.id);
       aviso('Borrada');
-      history.back();
+      retroceder();
     } catch (e) { fallo(e); }
   },
 
   'guardar-deseo': el => guardar(el, async () => {
     const b = borrador;
     if (!b.descripcion.trim()) { alert('Escribe qué buscas.'); throw null; }
-    const rutas = await subirFotosBorrador();
+    const rutas = await subirFotos(b);
     const fila = { descripcion: b.descripcion.trim(), pieza_id: b.pieza_id || null, notas: b.notas.trim() || null,
       fotos: rutas, updated_at: new Date().toISOString() };
     if (b.id) fila.id = b.id;
     const guardada = await backend.guardar('deseos', fila);
     await backend.borrarFotos(b.fotosQuitadas).catch(() => {});
     reemplazar(estado.deseos, guardada);
-    borrador = null;
     aviso('Apuntado ✓');
-    history.back();
+    trasGuardar(b);
   }),
   'conseguido-deseo': async el => {
     const d = deseo(el.dataset.id);
-    if (!confirm(`🎉 ¡Qué bien! ¿Quitamos «${d.descripcion}» de la lista?`)) return;
+    if (!confirm(`¡Qué bien! ¿Quitamos «${d.descripcion}» de la lista?`)) return;
     try {
       await backend.borrar('deseos', d.id);
       await backend.borrarFotos(d.fotos || []).catch(() => {});
       estado.deseos = estado.deseos.filter(x => x.id !== d.id);
       borrador = null;
-      aviso('¡Enhorabuena! 🎉');
-      history.back();
+      aviso('¡Enhorabuena!');
+      retroceder();
     } catch (e) { fallo(e); }
   },
   'guardar-inspiracion': el => guardar(el, async () => {
     const b = borrador;
     if (!b.fotos.length && !b.nota.trim()) { alert('Añade al menos una foto o una nota.'); throw null; }
-    const rutas = await subirFotosBorrador();
+    const rutas = await subirFotos(b);
     const fila = { nota: b.nota.trim() || null, enlace: normalizarEnlace(b.enlace), fotos: rutas, updated_at: new Date().toISOString() };
     if (b.id) fila.id = b.id;
     const guardada = await backend.guardar('inspiraciones', fila);
     await backend.borrarFotos(b.fotosQuitadas).catch(() => {});
     reemplazar(estado.inspiraciones, guardada);
-    borrador = null;
     aviso('Guardada ✓');
-    location.replace('#/inspiracion/' + guardada.id);
+    trasGuardar(b, '#/inspiracion/' + guardada.id);
   }),
   'borrar-inspiracion': async el => {
     const i = inspiracion(el.dataset.id);
@@ -1089,7 +1170,7 @@ const acciones = {
       await backend.borrarFotos(i.fotos || []).catch(() => {});
       estado.inspiraciones = estado.inspiraciones.filter(x => x.id !== i.id);
       aviso('Borrada');
-      history.back();
+      retroceder();
     } catch (e) { fallo(e); }
   },
 
@@ -1109,7 +1190,7 @@ const acciones = {
       await backend.borrar('ubicaciones', u.id);
       estado.ubicaciones = estado.ubicaciones.filter(x => x.id !== u.id);
       estado.piezas.forEach(p => { if (p.ubicacion_id === u.id) p.ubicacion_id = null; });
-      history.back();
+      retroceder();
     } catch (e) { fallo(e); }
   },
   salir: async () => {
@@ -1120,13 +1201,13 @@ const acciones = {
 
 async function guardar(boton, trabajo) {
   if (boton.disabled) return;
-  boton.disabled = true; const texto = boton.textContent; boton.textContent = 'Guardando…';
+  boton.disabled = true; const texto = boton.innerHTML; boton.textContent = 'Guardando…';
   try { await trabajo(); }
-  catch (e) { if (e) fallo(e); boton.disabled = false; boton.textContent = texto; }
+  catch (e) { if (e) fallo(e); boton.disabled = false; boton.innerHTML = texto; }
 }
-async function subirFotosBorrador() {
+async function subirFotos(b) {
   const rutas = [];
-  for (const f of borrador.fotos) {
+  for (const f of b.fotos) {
     if (f.blob) { f.ruta = await backend.subirFoto(f.blob); URL.revokeObjectURL(f.url); delete f.blob; }
     rutas.push(f.ruta);
   }
@@ -1160,7 +1241,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.campo && borrador) borrador[t.dataset.campo] = t.value;
+  if (t.dataset.campo && borrador && t.value !== '__nuevo') borrador[t.dataset.campo] = t.value;
   if (t.id === 'buscar') { filtro.texto = t.value; refrescarResultados(); }
   if (t.id === 'buscarMesas') {
     filtro.textoMesas = t.value;
@@ -1177,22 +1258,22 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'f-lugar' && t.value === '__nuevo') {
-    const u = await crearLugar();
-    borrador.ubicacion_id = u?.id || '';
-    t.innerHTML = opcionesLugar(borrador.ubicacion_id);
-    t.value = borrador.ubicacion_id;
+    const b = borrador, u = await crearLugar();
+    if (u) b.ubicacion_id = u.id;   // si cancela, se queda el que tenía
+    t.innerHTML = opcionesLugar(b.ubicacion_id);
+    t.value = b.ubicacion_id;
   }
   if (t.id === 'entradaFoto' && t.files.length) {
-    const archivos = [...t.files];
+    const b = borrador, archivos = [...t.files];
     const etiqueta = t.closest('label');
-    etiqueta.querySelector('span').innerHTML = '<span class="ico">⏳</span>Preparando…';
+    etiqueta.querySelector('span').innerHTML = `<span class="ico">${ICONOS.reloj}</span>Preparando…`;
     try {
       for (const f of archivos) {
         const blob = await comprimir(f);
-        borrador.fotos.push({ blob, url: URL.createObjectURL(blob) });
+        b.fotos.push({ blob, url: URL.createObjectURL(blob) });
       }
     } catch (err) { fallo(new Error('No se pudo leer la foto.')); }
-    refrescarFotos();
+    if (borrador === b) refrescarFotos();   // puede haber salido del formulario mientras tanto
   }
 });
 
@@ -1207,7 +1288,7 @@ document.addEventListener('submit', async e => {
     await cargar();
     pintar();
   } catch (err) {
-    $app.innerHTML = vistaAcceso(/invalid/i.test(err.message) ? 'Correo o contraseña incorrectos.' : 'No se pudo entrar: ' + err.message);
+    $app.innerHTML = vistaAcceso(/invalid/i.test(err.message) ? 'Correo o contraseña incorrectos.' : esFalloDeRed(err) ? 'No hay conexión. Comprueba que tienes internet.' : 'No se pudo entrar: ' + err.message);
   }
 });
 
@@ -1217,21 +1298,41 @@ document.addEventListener('visibilitychange', async () => {
   try { await cargar(); pintar(); } catch { /* sin conexión: seguimos con lo que hay */ }
 });
 
-window.addEventListener('hashchange', pintar);
+window.addEventListener('hashchange', () => {
+  // Al salir de un formulario deslizando el dedo: si dice que no, se vuelve a él con todo como estaba
+  if (borrador && rutaActual() !== borrador.ruta) {
+    if (!puedeSalir()) { history.forward(); return; }
+    borrador = null;
+  }
+  pintar();
+});
 
 // =====================================================================
 //  Arranque
 // =====================================================================
+function pantallaProblema(titulo, texto) {
+  $app.innerHTML = `<div class="acceso"><div class="logo">${ICONOS.sinred}</div><h1>${titulo}</h1>
+    <p>${texto}</p>
+    <button class="btn" data-accion="recargar">Volver a intentarlo</button></div>`;
+}
 (async function iniciar() {
+  const sinConexion = () => pantallaProblema('Sin conexión', 'No se ha podido abrir tu colección, pero no se ha perdido nada.<br>Comprueba que tienes internet.');
+  const volverConRed = () => location.reload();
+  window.addEventListener('online', volverConRed);
+  // Si tarda, se avisa pero se sigue intentando: en cuanto cargue, se abre sola
+  const tarda = setTimeout(() => (navigator.onLine
+    ? pantallaProblema('Está tardando…', 'Parece que la conexión va lenta. Se abrirá sola en cuanto cargue.') : sinConexion()), 6000);
   try {
     backend = await crearBackend();
     sesion = await backend.sesion();
     if (sesion) await cargar();
+    window.removeEventListener('online', volverConRed);
+    clearTimeout(tarda);
     pintar();
   } catch (e) {
     console.error(e);
-    $app.innerHTML = `<div class="acceso"><div class="logo">📶</div><h1>Sin conexión</h1>
-      <p>No se ha podido abrir tu colección. Comprueba que tienes internet.</p>
-      <button class="btn" data-accion="recargar">Volver a intentarlo</button></div>`;
+    clearTimeout(tarda);
+    if (esFalloDeRed(e)) sinConexion();
+    else pantallaProblema('Algo no ha ido bien', 'No se ha podido abrir tu colección, pero no se ha perdido nada.<br>Inténtalo otra vez dentro de un rato.');
   }
 })();

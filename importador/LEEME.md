@@ -39,7 +39,7 @@ Dice cuántas publicaciones y fotos hay, cuánto espacio ocuparán y cómo queda
 python importador/importar_instagram.py "C:\ruta\al\instagram-descarga.zip"
 ```
 
-Te pedirá el correo y la contraseña de una cuenta de Mis Vajillas (la tuya vale). Con unas 600 publicaciones tarda unos 10–20 minutos.
+Te pedirá el correo y la contraseña de una cuenta de El ajuar de Teresa (la tuya vale). Con unas 600 publicaciones tarda unos 10–20 minutos.
 
 - Si se corta o da algún error, **vuelve a ejecutar el mismo comando**: salta lo ya importado y reintenta el resto.
 - `--solo-portada` sube solo la primera foto de cada publicación, si quieres ahorrar espacio.

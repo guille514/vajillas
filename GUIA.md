@@ -59,7 +59,7 @@ Tiempo estimado: unos 20–30 minutos, una sola vez.
    git add .
    ```
    ```powershell
-   git commit -m "Primera versión de Mis Vajillas"
+   git commit -m "Primera versión"
    ```
    ```powershell
    git branch -M main
@@ -82,7 +82,7 @@ Para actualizar la app más adelante basta con `git add .`, `git commit -m "..."
 
 1. En su iPhone, abre **Safari** (tiene que ser Safari) y ve a `https://TU_USUARIO.github.io/vajillas/`.
 2. Pulsa el botón **Compartir** (cuadrado con flecha hacia arriba) → **Añadir a pantalla de inicio** → **Añadir**.
-3. Abre la app desde el nuevo icono 🍽️ y entra con su correo y contraseña. **Solo tendrá que hacerlo una vez.**
+3. Abre la app desde el nuevo icono, «Ajuar», y entra con su correo y contraseña. **Solo tendrá que hacerlo una vez.**
 
 > Importante: el inicio de sesión se hace dentro del icono instalado, no en Safari. Si entró antes en Safari, tendrá que volver a entrar una vez dentro de la app.
 

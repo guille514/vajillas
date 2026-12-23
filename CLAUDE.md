@@ -16,6 +16,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - Plain HTML/CSS/ES modules: `index.html` (shell + CSP), `estilos.css`, `app.js` (everything), `config.js` (Supabase URL + publishable key — public by design; never put the `service_role`/secret key here).
 - `app.js` has a storage abstraction: `crearBackend()` returns either `backendSupabase` or `backendLocal` with the same interface (`sesion`, `entrar`, `cargarTodo`, `guardar(tabla, fila)`, `borrar`, `subirFoto`, `urlsFotos`…). New data features must be implemented in **both** backends.
+- Navigation: each history entry stores the previous route in `history.state.previa`. Use `sustituir(hash)`, `retroceder()` and `trasGuardar(b, hash)` instead of `location.replace`/`history.back()`; leaving a modified form asks first (`puedeSalir`).
+- Icons are inline line SVGs in `ICONOS` (no emoji in the UI); planned tables (`esProxima`) don't count as uses (`usosDePieza`).
 - All data is loaded once into the global `estado` object; views are functions returning HTML strings, and `pintar()` is a hash router (`#/pieza/<id>/editar`, `#/mesa/planificar`, `#/ideas`…) that re-renders the whole screen. `borrador` holds the form being edited.
 - Supabase: tables `ubicaciones`, `piezas`, `mesas`, `inspiraciones`, `deseos` and private storage bucket `fotos` (signed URLs, cached 24 h). Schema and RLS policies (any authenticated user, sign-ups disabled) live in `supabase/esquema.sql`; keep that file in sync with any migration.
 - Photos are compressed in the browser to 1600 px JPEG before upload (`comprimir`).
