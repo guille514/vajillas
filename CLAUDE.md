@@ -19,13 +19,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Navigation: each history entry stores the previous route in `history.state.previa`. Use `sustituir(hash)`, `retroceder()` and `trasGuardar(b, hash)` instead of `location.replace`/`history.back()`; leaving a modified form asks first (`puedeSalir`).
 - Icons are inline line SVGs in `ICONOS` (no emoji in the UI); planned tables (`esProxima`) don't count as uses (`usosDePieza`).
 - All data is loaded once into the global `estado` object; views are functions returning HTML strings, and `pintar()` is a hash router (`#/pieza/<id>/editar`, `#/mesa/planificar`, `#/ideas`…) that re-renders the whole screen. `borrador` holds the form being edited.
-- Supabase: tables `ubicaciones`, `piezas`, `mesas`, `inspiraciones`, `deseos` and private storage bucket `fotos` (signed URLs, cached 24 h). Schema and RLS policies (any authenticated user, sign-ups disabled) live in `supabase/esquema.sql`; keep that file in sync with any migration.
+- Supabase: tables `ubicaciones`, `piezas`, `mesas`, `inspiraciones`, `deseos` and private storage bucket `fotos` (signed URLs last 24 h; the in-memory cache renews them after 20 h so they never expire on screen). Schema and RLS policies (any authenticated user, sign-ups disabled) live in `supabase/esquema.sql`; keep that file in sync with any migration.
 - Photos are compressed in the browser to 1600 px JPEG before upload (`comprimir`).
 - Instagram import: imported posts become `mesas` with `revision = 'pendiente'`; the «Revisar» screen accepts or discards them, and discarded ones (and their photos) are purged after 2 days by `limpiarDescartadas`.
 - Seasonal theme: `ESTACION` (from date, or overridable via URL param) picks the colour palette.
 
 ## Constraints
 
-- Strict CSP in `index.html`: only `self`, the project's Supabase host and `cdn.jsdelivr.net` for scripts; no inline event handlers. If you add an external origin, update the CSP.
+- Strict CSP in `index.html`: scripts only from `self` and `cdn.jsdelivr.net`; data and images from the project's Supabase host; fonts from Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`); no inline event handlers. If you add an external origin, update the CSP.
 - `supabase-js` is loaded from jsDelivr at a pinned version on purpose; don't bump it unless asked.
 - Nightly backup runs from GitHub Actions in the separate private repo `guille514/vajillas-copias` (reads with `SUPABASE_SECRET_KEY`); schema changes may need matching changes there.
