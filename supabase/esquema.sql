@@ -25,6 +25,10 @@ create table if not exists piezas (
   updated_at    timestamptz not null default now()
 );
 
+-- Tamaño o clase dentro del tipo («Grandes», «Vino tinto»…; la lista está en SUBTIPOS de app.js) y medida escrita a mano
+alter table piezas add column if not exists subtipo text;
+alter table piezas add column if not exists medida text;
+
 -- Vajillas: agrupan piezas que van a juego (cada pieza es como mucho de una; al borrar la vajilla, las piezas quedan sueltas)
 create table if not exists vajillas (
   id          uuid primary key default gen_random_uuid(),

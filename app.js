@@ -46,6 +46,10 @@ const ICONOS = {
   flores: svg('<circle cx="12" cy="6" r="2.8"/><path d="M12 8.800V14M8 14h8l-1 6.500H9zM12 12.500c-2.5 0-4-1.5-4.5-3.500M12 12.500c2.5 0 4-1.5 4.5-3.5"/>'),
   vela: trazo('M9.5 10h5v10.500h-5zM12 10V8M12 2.500c1.5 1.7 2 2.7 2 3.600a2 2 0 0 1-4 0c0-.9.5-1.9 2-3.600zM6.5 20.500h11'),
   jarra: trazo('M7 4h9l-1 5c1.8 1.5 2.5 3.2 2.5 5.5 0 3-1.5 6-1.5 6H7s-1.5-3-1.5-6c0-2.3.7-4 2.5-5.500zM15.6 6.500c3 0 4.7 1.3 4.7 4 0 2.3-1.2 3.8-2.9 4.3'),
+  platito: svg('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3.8"/>'),
+  bol: trazo('M4 10h16c0 3.8-1.800 6.300-5 7.500v2H9v-2c-3.200-1.200-5-3.700-5-7.500zM9.500 7c0-1.500 1-1.500 1-3M13.500 7c0-1.500 1-1.500 1-3'),
+  salsera: trazo('M3 7.500c2 0 3.200.8 4 2.500h9c0 4-2 6.500-5 6.500S5.800 14 5.300 11zM16 10c2.800-1.800 5-.3 4.200 1.700-.7 1.700-2.700 2-4.700 1.900M11 16.500v3M7.500 19.500h7'),
+  cafetera: trazo('M8 8.500h8L17.500 20h-11zM9 8.500 10 6h4l1 2.500M12 6V4M16.500 11.500c3 0 4 1.800 3.200 3.900-.5 1.200-1.400 1.600-2.700 1.600M7.500 12.500 4 10'),
   brillo: trazo('M12 3.500c.8 5 2.7 7 8 8.5-5.3 1.5-7.2 3.5-8 8.5-.8-5-2.7-7-8-8.5 5.3-1.5 7.2-3.5 8-8.500z'),
   // Avisos y secciones
   calendario: trazo('M4 6h16v14H4zM4 10.500h16M8 3.500V7.500M16 3.500V7.5'),
@@ -64,11 +68,33 @@ const ICONOS = {
 
 const TIPOS = [
   ['Vajilla completa', 'vajilla'], ['Platos llanos', 'plato'], ['Platos hondos', 'cuenco'], ['Platos de postre', 'tarta'],
-  ['Bajoplatos', 'bajoplato'], ['Fuentes y bandejas', 'fuente'], ['Soperas', 'sopera'], ['Tazas y café', 'taza'],
+  ['Platos de pan', 'platito'], ['Cuencos y boles', 'bol'],
+  ['Bajoplatos', 'bajoplato'], ['Fuentes y bandejas', 'fuente'], ['Soperas', 'sopera'],
+  ['Salseras y complementos', 'salsera'], ['Tazas y café', 'taza'], ['Cafeteras y teteras', 'cafetera'],
   ['Copas', 'copa'], ['Vasos', 'vaso'], ['Cubertería', 'cubiertos'], ['Mantelerías', 'mantel'],
   ['Servilletas', 'servilleta'], ['Servilleteros', 'servilletero'], ['Centros de mesa', 'flores'], ['Velas y candelabros', 'vela'],
   ['Jarras', 'jarra'], ['Otros', 'brillo'],
 ];
+// Tamaño o clase dentro de cada tipo (se guarda en `subtipo`); la segunda parte es solo una ayuda
+const SUBTIPOS = {
+  'Platos llanos': [['Grandes', '28 cm o más'], ['Normales', '25–27 cm'], ['Medianos', '22–24 cm'], ['Pequeños', 'menos de 22 cm']],
+  'Platos hondos': [['Soperos'], ['De pasta', 'anchos'], ['Pequeños']],
+  'Platos de postre': [['De postre', '19–21 cm'], ['De ensalada'], ['De merienda'], ['De fruta']],
+  'Cuencos y boles': [['De consomé'], ['De desayuno'], ['De ensalada'], ['De arroz'], ['De aperitivo']],
+  'Fuentes y bandejas': [['Ovaladas'], ['Redondas'], ['Rectangulares'], ['Hondas'], ['Ensaladeras'], ['Rabaneras', 'aperitivo'], ['Para tarta'], ['Queseras'], ['De horno'], ['Bandejas']],
+  'Soperas': [['Con tapa'], ['Legumbreras']],
+  'Salseras y complementos': [['Salseras'], ['Saleros y pimenteros'], ['Vinagreras'], ['Mantequilleras'], ['Hueveras'], ['Reposacubiertos'], ['Paneras']],
+  'Tazas y café': [['Café solo'], ['Café con leche'], ['Desayuno'], ['Té'], ['Consomé'], ['Chocolate']],
+  'Cafeteras y teteras': [['Cafeteras'], ['Teteras'], ['Lecheras'], ['Azucareros'], ['Juego completo']],
+  'Copas': [['Agua'], ['Vino tinto'], ['Vino blanco'], ['Cava', 'alargadas'], ['Champán', 'abiertas'], ['Cóctel'], ['Licor'], ['Coñac'], ['Helado o postre']],
+  'Vasos': [['Agua'], ['Vino'], ['Refresco', 'altos'], ['Whisky', 'bajos'], ['Chupito']],
+  'Cubertería': [['Completa'], ['De mesa'], ['De postre'], ['De pescado'], ['De carne'], ['De café'], ['De servir']],
+  'Mantelerías': [['Manteles'], ['Con servilletas'], ['Caminos de mesa'], ['Individuales']],
+  'Servilletas': [['De comida'], ['De merienda'], ['De cóctel']],
+  'Centros de mesa': [['Jarrones'], ['Fruteros'], ['Figuras']],
+  'Velas y candelabros': [['Candelabros'], ['Portavelas'], ['Velas']],
+  'Jarras': [['Agua'], ['Vino', 'decantador'], ['Cubiteras']],
+};
 const ICONO_TIPO = Object.fromEntries(TIPOS.map(([t, i]) => [t, ICONOS[i]]));
 const COLORES = [
   ['Blanco', '#ffffff'], ['Crema', '#f3e9d2'], ['Azul', '#2f5d9e'], ['Verde', '#4a7c59'],
@@ -265,15 +291,20 @@ const deseo = id => estado.deseos.find(d => d.id === id);
 const esProxima = m => !!m.fecha && (m.fecha > hoy() || (m.fecha === hoy() && !(m.fotos || []).length));
 const diasHasta = f => Math.round((new Date(f + 'T00:00:00') - new Date(hoy() + 'T00:00:00')) / 864e5);
 // Tipos de pieza de los que hace falta una por comensal
-const POR_PERSONA = new Set(['Vajilla completa', 'Platos llanos', 'Platos hondos', 'Platos de postre', 'Bajoplatos',
+const POR_PERSONA = new Set(['Vajilla completa', 'Platos llanos', 'Platos hondos', 'Platos de postre', 'Platos de pan', 'Cuencos y boles', 'Bajoplatos',
   'Tazas y café', 'Copas', 'Vasos', 'Cubertería', 'Servilletas', 'Servilleteros']);
 // En estos, la cantidad es «para cuántas personas»; un 1 significa que no se ha indicado
 const POR_SERVICIO = new Set(['Vajilla completa', 'Cubertería']);
+const COMPARTIDOS = new Set(['De servir', 'De aperitivo']);   // clases que se ponen al centro, no una por comensal
+const esPorPersona = p => (POR_PERSONA.has(p.tipo) && !COMPARTIDOS.has(p.subtipo)) || p.subtipo === 'Individuales';
+const esPorServicio = p => POR_SERVICIO.has(p.tipo) && !COMPARTIDOS.has(p.subtipo);
+const claseAparte = p => (p.subtipo && !normal(p.nombre).includes(normal(p.subtipo)) ? p.subtipo : '');   // vacía si el nombre ya la dice
+const tipoCompleto = p => [p.tipo, p.subtipo].filter(Boolean).join(' · ');
 function avisoFaltas(piezaIds, comensales) {
   if (!comensales) return '';
   const grupos = {};
-  piezaIds.map(pieza).filter(p => p && POR_PERSONA.has(p.tipo) && !(POR_SERVICIO.has(p.tipo) && (p.cantidad || 1) === 1))
-    .forEach(p => (grupos[p.tipo] ||= []).push(p));
+  piezaIds.map(pieza).filter(p => p && esPorPersona(p) && !(esPorServicio(p) && (p.cantidad || 1) === 1))
+    .forEach(p => (grupos[tipoCompleto(p)] ||= []).push(p));
   const faltan = [], combinar = [];
   for (const [tipo, ps] of Object.entries(grupos)) {
     const total = ps.reduce((n, p) => n + (p.cantidad || 1), 0);
@@ -371,7 +402,7 @@ function fotoOIcono(ruta, icono) {
 
 function tarjetaPieza(p, { seleccionable = false, sel = false, meta = null } = {}) {
   const lugar = ubicacion(p.ubicacion_id);
-  const textoMeta = meta ?? `${p.cantidad > 1 ? p.cantidad + ' · ' : ''}${esc(lugar?.nombre || p.tipo || '')}`;
+  const textoMeta = meta ?? [p.cantidad > 1 ? p.cantidad : '', ...(lugar ? [p.subtipo, lugar.nombre] : [tipoCompleto(p)])].filter(Boolean).map(esc).join(' · ');
   return `<button class="tarjeta ${sel ? 'sel' : ''}" data-accion="${seleccionable ? 'selector-marcar' : 'ir'}" data-id="${p.id}" data-href="#/pieza/${p.id}">
     <div class="foto">${fotoOIcono(p.fotos?.[0], iconoDe(p))}</div>
     ${seleccionable ? '<span class="check">✓</span>' : ''}
@@ -387,7 +418,7 @@ function filtrarPiezas(texto, tipo) {
   return estado.piezas.filter(p => {
     if (tipo && p.tipo !== tipo) return false;
     if (!q) return true;
-    const todo = normal([p.nombre, p.tipo, p.marca, p.notas, (p.colores || []).join(' '), ubicacion(p.ubicacion_id)?.nombre, vajilla(p.vajilla_id)?.nombre].join(' '));
+    const todo = normal([p.nombre, p.tipo, p.subtipo, p.medida, p.marca, p.notas, (p.colores || []).join(' '), ubicacion(p.ubicacion_id)?.nombre, vajilla(p.vajilla_id)?.nombre].join(' '));
     return q.split(/\s+/).every(palabra => todo.includes(palabra));
   });
 }
@@ -451,8 +482,9 @@ function vistaPieza(id) {
     ${galeria(p.fotos, iconoDe(p))}
     <h1 class="titulo-detalle">${esc(p.nombre)}</h1>
     <div class="datos">
-      ${p.tipo ? dato('Tipo', `${iconoDe(p)} ${esc(p.tipo)}`) : ''}
-      ${!POR_SERVICIO.has(p.tipo) ? dato('Cantidad', plural(p.cantidad || 1, 'unidad', 'unidades'))
+      ${p.tipo ? dato('Tipo', `${iconoDe(p)} ${esc(tipoCompleto(p))}`) : ''}
+      ${p.medida ? dato('Medida', esc(p.medida)) : ''}
+      ${!esPorServicio(p) ? dato('Cantidad', plural(p.cantidad || 1, 'unidad', 'unidades'))
         : p.cantidad > 1 ? dato('Cantidad', `Para ${p.cantidad} personas`) : ''}
       ${suVajilla ? dato('Vajilla', `<a href="#/vajilla/${suVajilla.id}">${esc(suVajilla.nombre)}</a>`) : ''}
       ${p.marca ? dato('Marca', esc(p.marca)) : ''}
@@ -486,7 +518,7 @@ function galeria(fotos, icono) {
   return `<div class="galeria ${fotos.length === 1 ? 'una' : ''}">${fotos.map(f => `<img data-foto="${esc(f)}" data-accion="ver-foto" alt="">`).join('')}</div>`;
 }
 
-const preguntaCantidad = tipo => (POR_SERVICIO.has(tipo) ? '¿Para cuántas personas es?' : '¿Cuántas hay?');
+const preguntaCantidad = p => (esPorServicio(p) ? '¿Para cuántas personas es?' : '¿Cuántas hay?');
 function vistaFormPieza(id, vajillaId) {
   const p = id ? pieza(id) : null;
   if (id && !p) return noEncontrado();
@@ -494,7 +526,7 @@ function vistaFormPieza(id, vajillaId) {
   if (!borrador || borrador.clave !== clave) {
     borrador = {
       clave, id: p?.id, vajilla_id: vajilla(p ? p.vajilla_id : vajillaId)?.id || '',
-      nombre: p?.nombre || '', tipo: p?.tipo || '', marca: p?.marca || '', cantidad: p?.cantidad || 1,
+      nombre: p?.nombre || '', tipo: p?.tipo || '', subtipo: p?.subtipo || '', medida: p?.medida || '', marca: p?.marca || '', cantidad: p?.cantidad || 1,
       colores: [...(p?.colores || [])], ubicacion_id: p?.ubicacion_id || '', notas: p?.notas || '',
       fotos: (p?.fotos || []).map(ruta => ({ ruta })), fotosQuitadas: [],
     };
@@ -508,7 +540,8 @@ function vistaFormPieza(id, vajillaId) {
     <div class="campo"><span class="et">¿Qué es?</span><div class="chips envolver" id="tipos">
       ${TIPOS.map(([t]) => `<button class="chip ${b.tipo === t ? 'sel' : ''}" data-accion="elegir-tipo" data-v="${esc(t)}">${ICONO_TIPO[t]} ${esc(t)}</button>`).join('')}
     </div></div>
-    <div class="campo"><span class="et" id="etCantidad">${preguntaCantidad(b.tipo)}</span><div class="contador">
+    <div id="subtipos">${bloqueSubtipos()}</div>
+    <div class="campo"><span class="et" id="etCantidad">${preguntaCantidad(b)}</span><div class="contador">
       <button data-accion="cantidad" data-v="-1" aria-label="Una menos">−</button>
       <span class="num" id="cantidad">${b.cantidad}</span>
       <button data-accion="cantidad" data-v="1" aria-label="Una más">＋</button>
@@ -520,6 +553,8 @@ function vistaFormPieza(id, vajillaId) {
     <div class="campo"><span class="et">Colores</span><div class="chips envolver" id="colores">
       ${COLORES.map(([c, f]) => `<button class="chip ${b.colores.includes(c) ? 'sel' : ''}" data-accion="elegir-color" data-v="${esc(c)}"><span class="punto" style="background:${f}"></span>${esc(c)}</button>`).join('')}
     </div></div>
+    <div class="campo"><label for="f-medida">Medida <span class="ayuda">(opcional)</span></label>
+      <input class="entrada" id="f-medida" data-campo="medida" value="${esc(b.medida)}" placeholder="Ej.: 27 cm, o 250 × 150 cm" autocomplete="off"></div>
     <div class="campo"><label for="f-marca">Marca o procedencia <span class="ayuda">(opcional)</span></label>
       <input class="entrada" id="f-marca" data-campo="marca" value="${esc(b.marca)}" placeholder="Ej.: Sargadelos, regalo de boda…"></div>
     <div class="campo"><label for="f-notas">Notas <span class="ayuda">(opcional)</span></label>
@@ -529,6 +564,13 @@ function vistaFormPieza(id, vajillaId) {
       <button class="btn secundario" data-accion="volver">Cancelar</button>
     </div>
   </div>`;
+}
+function bloqueSubtipos() {
+  const b = borrador, lista = SUBTIPOS[b.tipo];
+  if (!lista) return '';
+  return `<div class="campo"><span class="et">${b.tipo === 'Platos llanos' ? '¿De qué tamaño?' : '¿De qué clase?'} <span class="ayuda">(opcional)</span></span><div class="chips envolver">
+    ${lista.map(([s, ayuda]) => `<button class="chip ${b.subtipo === s ? 'sel' : ''}" data-accion="elegir-subtipo" data-v="${esc(s)}">${esc(s)}${ayuda ? ` <small>${esc(ayuda)}</small>` : ''}</button>`).join('')}
+  </div></div>`;
 }
 function opcionesLugar(sel) {
   return `<option value="">— Sin indicar —</option>
@@ -629,7 +671,7 @@ function listaParaSacar(m) {
     ${Object.entries(grupos).sort(([a], [b]) => a.localeCompare(b, 'es')).map(([lugar, ps]) => `<div class="grupo-sacar">
       <div class="lugar">${ICONOS.casa} ${esc(lugar)}</div>
       ${ps.map(p => `<button class="check-fila ${hechos.has(p.id) ? 'hecho' : ''}" data-accion="marcar-sacado" data-mesa="${m.id}" data-id="${p.id}">
-        <span class="caja">✓</span><span>${esc(p.nombre)}${p.cantidad > 1 ? ` <span class="ayuda">(${p.cantidad})</span>` : ''}</span></button>`).join('')}
+        <span class="caja">✓</span><span>${esc(p.nombre)}${p.cantidad > 1 || claseAparte(p) ? ` <span class="ayuda">(${[p.cantidad > 1 ? p.cantidad : '', claseAparte(p)].filter(Boolean).map(esc).join(' · ')})</span>` : ''}</span></button>`).join('')}
     </div>`).join('')}`;
 }
 
@@ -751,7 +793,7 @@ function vistaVajilla(id) {
     ${piezas.some(p => p.fotos?.length) ? mosaico(piezas) : galeria([], ICONOS.vajilla)}
     <h1 class="titulo-detalle">${esc(v.nombre)}</h1>
     <p class="subtitulo">${piezas.length ? plural(piezas.length, 'pieza', 'piezas') : 'Todavía no tiene piezas.'}</p>
-    ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p, { meta: `${p.cantidad > 1 ? p.cantidad + ' · ' : ''}${esc(p.tipo || '')}` })).join('')}</div>` : ''}
+    ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p, { meta: `${p.cantidad > 1 ? p.cantidad + ' · ' : ''}${esc(tipoCompleto(p))}` })).join('')}</div>` : ''}
     <div class="botonera">
       <a class="btn secundario" href="#/vajilla/${id}/editar">Añadir o quitar piezas</a>
       <a class="btn secundario" href="#/pieza/nueva/${id}">＋ Registrar una pieza nueva aquí</a>
@@ -808,7 +850,7 @@ function vistaLugar(id) {
   return `<div class="pagina">
     ${cabecera(u.nombre, { volver: true, derecha: id === 'ninguno' ? '' : `<button class="btn secundario pequeno" data-accion="renombrar-lugar" data-id="${id}">Cambiar nombre</button>` })}
     <p class="subtitulo">${plural(piezas.length, 'pieza guardada aquí', 'piezas guardadas aquí')}</p>
-    ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p, { meta: `${p.cantidad > 1 ? p.cantidad + ' · ' : ''}${esc(p.tipo || '')}` })).join('')}</div>` : ''}
+    ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p, { meta: `${p.cantidad > 1 ? p.cantidad + ' · ' : ''}${esc(tipoCompleto(p))}` })).join('')}</div>` : ''}
     ${id === 'ninguno' ? '' : `<div class="botonera"><button class="btn peligro" data-accion="borrar-lugar" data-id="${id}">Borrar este lugar</button></div>`}
   </div>${navegacion('lugares')}`;
 }
@@ -1113,7 +1155,16 @@ const acciones = {
   'elegir-tipo': el => {
     borrador.tipo = borrador.tipo === el.dataset.v ? '' : el.dataset.v;
     document.querySelectorAll('#tipos .chip').forEach(c => c.classList.toggle('sel', c.dataset.v === borrador.tipo));
-    document.getElementById('etCantidad').textContent = preguntaCantidad(borrador.tipo);
+    borrador.subtipo = '';
+    const cont = document.getElementById('subtipos');
+    cont.innerHTML = bloqueSubtipos();
+    if (borrador.tipo) cont.scrollIntoView({ behavior: 'smooth', block: 'center' });   // si no, quedan fuera de la pantalla
+    document.getElementById('etCantidad').textContent = preguntaCantidad(borrador);
+  },
+  'elegir-subtipo': el => {
+    borrador.subtipo = borrador.subtipo === el.dataset.v ? '' : el.dataset.v;
+    document.querySelectorAll('#subtipos .chip').forEach(c => c.classList.toggle('sel', c.dataset.v === borrador.subtipo));
+    document.getElementById('etCantidad').textContent = preguntaCantidad(borrador);
   },
   'elegir-color': el => {
     const c = el.dataset.v, i = borrador.colores.indexOf(c);
@@ -1135,7 +1186,8 @@ const acciones = {
     const b = borrador;
     const rutas = await subirFotos(b);
     const fila = {
-      nombre: b.nombre.trim() || b.tipo || 'Sin nombre', tipo: b.tipo || null, marca: b.marca.trim() || null,
+      nombre: b.nombre.trim() || tipoCompleto(b) || 'Sin nombre', tipo: b.tipo || null,
+      subtipo: b.subtipo || null, medida: b.medida.trim() || null, marca: b.marca.trim() || null,
       cantidad: b.cantidad, colores: b.colores, ubicacion_id: b.ubicacion_id || null, vajilla_id: b.vajilla_id || null, notas: b.notas.trim() || null,
       fotos: rutas, updated_at: new Date().toISOString(),
     };
