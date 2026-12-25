@@ -91,6 +91,7 @@ Para actualizar la app más adelante basta con `git add .`, `git commit -m "..."
 ## Cómo se usa (para enseñárselo)
 
 - **Colección** — todas sus piezas con foto. *Añadir una pieza*: hacer la foto, ponerle nombre, tocar qué es, cuántas hay, dónde está y los colores. El buscador encuentra por nombre, color, marca, tipo o lugar (por ejemplo: «azul copas»).
+- **Mis vajillas** (dentro de Colección) — para juntar las piezas que van a juego. Se puede elegir la vajilla al registrar cada pieza, o crearla después y marcar todas sus piezas de una vez. Al apuntar una mesa, la vajilla entera se añade con un toque.
 - **Mesas** — cada vez que monta una mesa: fotos, qué celebraba, fecha, quién vino y qué piezas usó (se eligen tocándolas). Desde cada pieza se ve en qué mesas la usó y cuándo fue la última vez.
 - **Lugares** — muebles, armarios o cajas. Al tocar uno, ve todo lo que hay guardado ahí.
 

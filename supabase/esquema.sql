@@ -25,6 +25,18 @@ create table if not exists piezas (
   updated_at    timestamptz not null default now()
 );
 
+-- Vajillas: agrupan piezas que van a juego (cada pieza es como mucho de una; al borrar la vajilla, las piezas quedan sueltas)
+create table if not exists vajillas (
+  id          uuid primary key default gen_random_uuid(),
+  nombre      text not null,
+  created_at  timestamptz not null default now()
+);
+alter table vajillas enable row level security;
+revoke all on vajillas from anon;
+grant select, insert, update, delete on vajillas to authenticated;
+create policy "usuarios con cuenta" on vajillas for all to authenticated using (true) with check (true);
+alter table piezas add column if not exists vajilla_id uuid references vajillas(id) on delete set null;
+
 -- Cada mesa montada: cuándo, para qué, con quién y qué piezas se usaron
 create table if not exists mesas (
   id          uuid primary key default gen_random_uuid(),
@@ -90,7 +102,7 @@ grant select, insert, update, delete on ubicaciones, piezas, mesas to authentica
 
 -- La copia de seguridad diaria (clave secreta → rol service_role) solo necesita leer
 grant usage on schema public to service_role;
-grant select on ubicaciones, piezas, mesas, inspiraciones, deseos to service_role;
+grant select on ubicaciones, vajillas, piezas, mesas, inspiraciones, deseos to service_role;
 
 create policy "usuarios con cuenta" on ubicaciones for all to authenticated using (true) with check (true);
 create policy "usuarios con cuenta" on piezas      for all to authenticated using (true) with check (true);

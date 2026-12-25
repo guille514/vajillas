@@ -110,14 +110,15 @@ function backendSupabase(sb) {
     async salir() { await sb.auth.signOut(); },
     async cargarTodo() {
       const recientes = { ascending: false };
-      const [ubicaciones, piezas, mesas, inspiraciones, deseos] = await Promise.all([
+      const [ubicaciones, vajillas, piezas, mesas, inspiraciones, deseos] = await Promise.all([
         leerTabla('ubicaciones', 'nombre'),
+        leerTabla('vajillas', 'nombre'),
         leerTabla('piezas', 'created_at', recientes),
         leerTabla('mesas', 'fecha', { ascending: false, nullsFirst: false }),
         leerTabla('inspiraciones', 'created_at', recientes),
         leerTabla('deseos', 'created_at', recientes),
       ]);
-      return { ubicaciones, piezas, mesas, inspiraciones, deseos };
+      return { ubicaciones, vajillas, piezas, mesas, inspiraciones, deseos };
     },
     async guardar(tabla, fila) {
       const { id, ...datos } = fila;
@@ -161,6 +162,7 @@ function backendLocal() {
     const m = [{ id: id(), titulo: 'Comida de Navidad', fecha: '2025-12-25', invitados: 'Toda la familia', notas: '', fotos: [], pieza_ids: [p[0].id, p[1].id, p[2].id] }];
     db = { ubicaciones: u, piezas: p, mesas: m };
   }
+  db.vajillas ||= [];
   db.inspiraciones ||= [];
   db.deseos ||= [];
   const persistir = () => localStorage.setItem(CLAVE, JSON.stringify(db));
@@ -208,7 +210,7 @@ async function crearBackend() {
 //  Estado
 // =====================================================================
 let backend, sesion = null;
-const estado = { ubicaciones: [], piezas: [], mesas: [], inspiraciones: [], deseos: [], porRevisar: [] };
+const estado = { ubicaciones: [], vajillas: [], piezas: [], mesas: [], inspiraciones: [], deseos: [], porRevisar: [] };
 let ultimaDecision = null;  // para «Deshacer» en la revisión de Instagram
 const filtro = { texto: '', tipo: null, textoSelector: '', mesas: 'todas', textoMesas: '' };
 let borrador = null;      // formulario en edición
@@ -226,6 +228,7 @@ async function cargar() {
 }
 function ordenar() {
   estado.ubicaciones.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  estado.vajillas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   estado.mesas.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
 }
 // Borra una mesa con sus fotos. Si vino de Instagram queda solo una marca vacía con su origen_id,
@@ -254,6 +257,8 @@ async function limpiarDescartadas(lista) {
 const pieza = id => estado.piezas.find(p => p.id === id);
 const mesa = id => estado.mesas.find(m => m.id === id);
 const ubicacion = id => estado.ubicaciones.find(u => u.id === id);
+const vajilla = id => estado.vajillas.find(v => v.id === id);
+const piezasDeVajilla = id => estado.piezas.filter(p => p.vajilla_id === id);
 const inspiracion = id => estado.inspiraciones.find(i => i.id === id);
 const deseo = id => estado.deseos.find(d => d.id === id);
 // Una mesa es «próxima» si es de un día futuro, o de hoy y aún sin fotos
@@ -382,7 +387,7 @@ function filtrarPiezas(texto, tipo) {
   return estado.piezas.filter(p => {
     if (tipo && p.tipo !== tipo) return false;
     if (!q) return true;
-    const todo = normal([p.nombre, p.tipo, p.marca, p.notas, (p.colores || []).join(' '), ubicacion(p.ubicacion_id)?.nombre].join(' '));
+    const todo = normal([p.nombre, p.tipo, p.marca, p.notas, (p.colores || []).join(' '), ubicacion(p.ubicacion_id)?.nombre, vajilla(p.vajilla_id)?.nombre].join(' '));
     return q.split(/\s+/).every(palabra => todo.includes(palabra));
   });
 }
@@ -414,7 +419,10 @@ function vistaColeccion() {
   return `<div class="pagina">
     ${cabecera('Mi colección')}
     <p class="subtitulo">${plural(estado.piezas.length, 'pieza', 'piezas')}</p>
-    <a class="btn" href="#/pieza/nueva">＋ Añadir una pieza</a>
+    <div class="botonera" style="margin-top:0">
+      <a class="btn" href="#/pieza/nueva">＋ Añadir una pieza</a>
+      ${estado.piezas.length || estado.vajillas.length ? `<a class="btn secundario" href="#/vajillas">${ICONOS.vajilla} Mis vajillas${estado.vajillas.length ? ` (${estado.vajillas.length})` : ''}</a>` : ''}
+    </div>
     <div style="height:14px"></div>
     <input class="buscador" id="buscar" type="search" placeholder="Buscar: azul, copas, Cartuja…" value="${esc(filtro.texto)}" autocomplete="off">
     ${tiposUsados.length > 1 ? `<div class="chips">
@@ -434,7 +442,8 @@ function resultadosColeccion() {
 function vistaPieza(id) {
   const p = pieza(id);
   if (!p) return noEncontrado();
-  const lugar = ubicacion(p.ubicacion_id);
+  const lugar = ubicacion(p.ubicacion_id), suVajilla = vajilla(p.vajilla_id);
+  const hermanas = suVajilla ? piezasDeVajilla(suVajilla.id).filter(x => x.id !== id) : [];
   const enMesas = mesasDePieza(id), usos = usosDePieza(id);
   const colores = (p.colores || []).map(c => `<span class="chip" style="min-height:36px;padding:4px 12px"><span class="punto" style="background:${FONDO_COLOR[c] || '#ccc'}"></span>${esc(c)}</span>`).join(' ');
   return `<div class="pagina">
@@ -445,11 +454,14 @@ function vistaPieza(id) {
       ${p.tipo ? dato('Tipo', `${iconoDe(p)} ${esc(p.tipo)}`) : ''}
       ${!POR_SERVICIO.has(p.tipo) ? dato('Cantidad', plural(p.cantidad || 1, 'unidad', 'unidades'))
         : p.cantidad > 1 ? dato('Cantidad', `Para ${p.cantidad} personas`) : ''}
+      ${suVajilla ? dato('Vajilla', `<a href="#/vajilla/${suVajilla.id}">${esc(suVajilla.nombre)}</a>`) : ''}
       ${p.marca ? dato('Marca', esc(p.marca)) : ''}
       ${colores ? dato('Colores', `<div class="chips envolver">${colores}</div>`) : ''}
       ${dato('Dónde está', lugar ? `<a href="#/lugar/${lugar.id}">${esc(lugar.nombre)}</a>` : '<span style="color:var(--muted)">Sin indicar</span>')}
       ${p.notas ? dato('Notas', `<div class="notas">${esc(p.notas)}</div>`) : ''}
     </div>
+    ${hermanas.length ? `<h2 class="seccion">${ICONOS.vajilla} De la misma vajilla</h2>
+      <div class="carrusel">${hermanas.map(x => tarjetaPieza(x)).join('')}</div>` : ''}
     ${(() => {
       const faltan = estado.deseos.filter(d => d.pieza_id === id);
       return faltan.length ? `<h2 class="seccion">${ICONOS.bolsa} Lo que te falta</h2><div class="lista">${faltan.map(filaDeseo).join('')}</div>
@@ -475,12 +487,13 @@ function galeria(fotos, icono) {
 }
 
 const preguntaCantidad = tipo => (POR_SERVICIO.has(tipo) ? '¿Para cuántas personas es?' : '¿Cuántas hay?');
-function vistaFormPieza(id) {
+function vistaFormPieza(id, vajillaId) {
   const p = id ? pieza(id) : null;
   if (id && !p) return noEncontrado();
-  if (!borrador || borrador.clave !== 'pieza:' + (id || 'nueva')) {
+  const clave = 'pieza:' + (id || 'nueva:' + (vajillaId || ''));
+  if (!borrador || borrador.clave !== clave) {
     borrador = {
-      clave: 'pieza:' + (id || 'nueva'), id: p?.id,
+      clave, id: p?.id, vajilla_id: vajilla(p ? p.vajilla_id : vajillaId)?.id || '',
       nombre: p?.nombre || '', tipo: p?.tipo || '', marca: p?.marca || '', cantidad: p?.cantidad || 1,
       colores: [...(p?.colores || [])], ubicacion_id: p?.ubicacion_id || '', notas: p?.notas || '',
       fotos: (p?.fotos || []).map(ruta => ({ ruta })), fotosQuitadas: [],
@@ -500,6 +513,8 @@ function vistaFormPieza(id) {
       <span class="num" id="cantidad">${b.cantidad}</span>
       <button data-accion="cantidad" data-v="1" aria-label="Una más">＋</button>
     </div></div>
+    <div class="campo"><label for="f-vajilla">¿Es de una vajilla? <span class="ayuda">— para tener juntas las piezas que van a juego</span></label>
+      <select class="entrada" id="f-vajilla" data-campo="vajilla_id">${opcionesVajilla(b.vajilla_id)}</select></div>
     <div class="campo"><label for="f-lugar">¿Dónde está guardada?</label>
       <select class="entrada" id="f-lugar" data-campo="ubicacion_id">${opcionesLugar(b.ubicacion_id)}</select></div>
     <div class="campo"><span class="et">Colores</span><div class="chips envolver" id="colores">
@@ -519,6 +534,11 @@ function opcionesLugar(sel) {
   return `<option value="">— Sin indicar —</option>
     ${estado.ubicaciones.map(u => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${esc(u.nombre)}</option>`).join('')}
     <option value="__nuevo">＋ Añadir un lugar nuevo…</option>`;
+}
+function opcionesVajilla(sel) {
+  return `<option value="">— No, va suelta —</option>
+    ${estado.vajillas.map(v => `<option value="${v.id}" ${v.id === sel ? 'selected' : ''}>${esc(v.nombre)}</option>`).join('')}
+    <option value="__nuevo">＋ Crear una vajilla nueva…</option>`;
 }
 function editorFotos() {
   const b = borrador;
@@ -705,6 +725,58 @@ function piezasDeBorrador() {
       <button data-accion="quitar-pieza-mesa" data-id="${p.id}" aria-label="Quitar ${esc(p.nombre)}">✕</button>
     </div>`).join('')}</div>` : ''}
     <button class="btn secundario" data-accion="abrir-selector">${ps.length ? `Cambiar piezas (${ps.length})` : '＋ Elegir de mi colección'}</button>`;
+}
+
+// ---------- Vajillas: piezas que van juntas ----------
+function vistaVajillas() {
+  return `<div class="pagina">
+    ${cabecera('Mis vajillas', { volver: true })}
+    <p class="subtitulo">Junta las piezas que van a juego: platos, fuentes, tazas…</p>
+    <a class="btn" href="#/vajilla/nueva">＋ Crear una vajilla</a>
+    ${estado.vajillas.length ? `<div class="lista">${estado.vajillas.map(v => {
+      const ps = piezasDeVajilla(v.id);
+      return `<a class="fila" href="#/vajilla/${v.id}">
+        <div class="miniatura">${fotoOIcono(ps.find(p => p.fotos?.length)?.fotos[0], ICONOS.vajilla)}</div>
+        <div class="txt"><div class="nombre">${esc(v.nombre)}</div><div class="meta">${plural(ps.length, 'pieza', 'piezas')}</div></div>
+        <div class="flecha">›</div></a>`;
+    }).join('')}</div>` : `<div class="vacio"><div class="ico">${ICONOS.vajilla}</div>Aún no has creado ninguna vajilla.</div>`}
+  </div>${navegacion('coleccion')}`;
+}
+function vistaVajilla(id) {
+  const v = vajilla(id);
+  if (!v) return noEncontrado();
+  const piezas = piezasDeVajilla(id);
+  return `<div class="pagina">
+    ${cabecera('', { volver: true, derecha: `<a class="btn secundario pequeno" href="#/vajilla/${id}/editar">Editar</a>` })}
+    ${piezas.some(p => p.fotos?.length) ? mosaico(piezas) : galeria([], ICONOS.vajilla)}
+    <h1 class="titulo-detalle">${esc(v.nombre)}</h1>
+    <p class="subtitulo">${piezas.length ? plural(piezas.length, 'pieza', 'piezas') : 'Todavía no tiene piezas.'}</p>
+    ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p, { meta: `${p.cantidad > 1 ? p.cantidad + ' · ' : ''}${esc(p.tipo || '')}` })).join('')}</div>` : ''}
+    <div class="botonera">
+      <a class="btn secundario" href="#/vajilla/${id}/editar">Añadir o quitar piezas</a>
+      <a class="btn secundario" href="#/pieza/nueva/${id}">＋ Registrar una pieza nueva aquí</a>
+      <button class="btn peligro" data-accion="borrar-vajilla" data-id="${id}">Deshacer esta vajilla</button>
+    </div>
+  </div>${navegacion('coleccion')}`;
+}
+function vistaFormVajilla(id) {
+  const v = id ? vajilla(id) : null;
+  if (id && !v) return noEncontrado();
+  const clave = 'vajilla:' + (id || 'nueva');
+  if (!borrador || borrador.clave !== clave) {
+    borrador = { clave, id: v?.id, esVajilla: true, nombre: v?.nombre || '', pieza_ids: id ? piezasDeVajilla(id).map(p => p.id) : [] };
+  }
+  const b = borrador;
+  return `<div class="pagina sin-nav">
+    ${cabecera(id ? 'Editar vajilla' : 'Nueva vajilla', { volver: true })}
+    <div class="campo"><label for="f-vnombre">Nombre <span class="ayuda">— cómo la llamas tú</span></label>
+      <input class="entrada" id="f-vnombre" data-campo="nombre" value="${esc(b.nombre)}" placeholder="Ej.: La Cartuja azul" autocapitalize="sentences"></div>
+    <div class="campo"><span class="et">¿Qué piezas la forman?</span><div id="piezasMesa">${piezasDeBorrador()}</div></div>
+    <div class="botonera">
+      <button class="btn" data-accion="guardar-vajilla">Guardar</button>
+      <button class="btn secundario" data-accion="volver">Cancelar</button>
+    </div>
+  </div>`;
 }
 
 function vistaLugares() {
@@ -910,8 +982,9 @@ function abrirSelector() {
   capa.className = 'capa'; capa.id = 'selector';
   capa.innerHTML = `<div class="pagina sin-nav" style="padding-bottom:0">
       <div class="cabecera"><h1>Elige las piezas</h1></div>
-      <p class="subtitulo">${borrador.futura ? 'Toca las que vas a usar.' : 'Toca las que usaste en esta mesa.'}</p>
+      <p class="subtitulo">${borrador.esVajilla ? 'Toca las que forman esta vajilla.' : borrador.futura ? 'Toca las que vas a usar.' : 'Toca las que usaste en esta mesa.'}</p>
       <input class="buscador" id="buscarSelector" type="search" placeholder="Buscar…" autocomplete="off">
+      <div id="vajillasSelector">${vajillasSelector()}</div>
       <div id="resultadosSelector">${resultadosSelector()}</div>
     </div>
     <div class="pie"><button class="btn" data-accion="cerrar-selector" id="listoSelector">${textoListo()}</button></div>`;
@@ -920,10 +993,21 @@ function abrirSelector() {
   cargarFotos(capa);
 }
 const textoListo = () => `Listo${borrador.pieza_ids.length ? ` · ${plural(borrador.pieza_ids.length, 'pieza', 'piezas')}` : ''}`;
+// Al elegir piezas para una mesa, cada vajilla se puede poner entera de un toque
+const vajillaPuesta = id => piezasDeVajilla(id).every(p => borrador.pieza_ids.includes(p.id));
+function vajillasSelector() {
+  const con = borrador.esVajilla ? [] : estado.vajillas.filter(v => piezasDeVajilla(v.id).length);
+  return con.length ? `<div class="chips">${con.map(v =>
+    `<button class="chip ${vajillaPuesta(v.id) ? 'sel' : ''}" data-accion="selector-vajilla" data-id="${v.id}">${ICONOS.vajilla} ${esc(v.nombre)}</button>`).join('')}</div>` : '';
+}
 function resultadosSelector() {
   if (!estado.piezas.length) return `<div class="vacio">Primero añade piezas a tu colección.</div>`;
   const lista = filtrarPiezas(filtro.textoSelector, null);
-  return `<div class="rejilla">${lista.map(p => tarjetaPieza(p, { seleccionable: true, sel: borrador.pieza_ids.includes(p.id) })).join('')}</div>`;
+  return `<div class="rejilla">${lista.map(p => tarjetaPieza(p, {
+    seleccionable: true, sel: borrador.pieza_ids.includes(p.id),
+    // Una pieza solo puede ser de una vajilla: si ya está en otra, se avisa
+    meta: borrador.esVajilla && vajilla(p.vajilla_id) && p.vajilla_id !== borrador.id ? `Ahora en «${esc(vajilla(p.vajilla_id).nombre)}»` : null,
+  })).join('')}</div>`;
 }
 function cerrarSelector() {
   document.getElementById('selector')?.remove();
@@ -959,7 +1043,7 @@ function pintar() {
   else {
     const [a, b, c] = partes;
     if (!a) html = vistaColeccion();
-    else if (a === 'pieza' && b === 'nueva') html = vistaFormPieza(null);
+    else if (a === 'pieza' && b === 'nueva') html = vistaFormPieza(null, c);
     else if (a === 'pieza' && c === 'editar') html = vistaFormPieza(b);
     else if (a === 'pieza') html = vistaPieza(b);
     else if (a === 'mesas') html = vistaMesas();
@@ -974,6 +1058,10 @@ function pintar() {
     else if (a === 'inspiracion' && b === 'nueva') html = vistaFormInspiracion(null);
     else if (a === 'inspiracion' && c === 'editar') html = vistaFormInspiracion(b);
     else if (a === 'inspiracion') html = vistaInspiracion(b);
+    else if (a === 'vajillas') html = vistaVajillas();
+    else if (a === 'vajilla' && b === 'nueva') html = vistaFormVajilla(null);
+    else if (a === 'vajilla' && c === 'editar') html = vistaFormVajilla(b);
+    else if (a === 'vajilla') html = vistaVajilla(b);
     else if (a === 'lugares') html = vistaLugares();
     else if (a === 'lugar') html = vistaLugar(b);
     else html = noEncontrado();
@@ -1048,7 +1136,7 @@ const acciones = {
     const rutas = await subirFotos(b);
     const fila = {
       nombre: b.nombre.trim() || b.tipo || 'Sin nombre', tipo: b.tipo || null, marca: b.marca.trim() || null,
-      cantidad: b.cantidad, colores: b.colores, ubicacion_id: b.ubicacion_id || null, notas: b.notas.trim() || null,
+      cantidad: b.cantidad, colores: b.colores, ubicacion_id: b.ubicacion_id || null, vajilla_id: b.vajilla_id || null, notas: b.notas.trim() || null,
       fotos: rutas, updated_at: new Date().toISOString(),
     };
     if (b.id) fila.id = b.id;
@@ -1076,6 +1164,15 @@ const acciones = {
     const id = el.dataset.id, i = borrador.pieza_ids.indexOf(id);
     i >= 0 ? borrador.pieza_ids.splice(i, 1) : borrador.pieza_ids.push(id);
     el.classList.toggle('sel', i < 0);
+    document.getElementById('listoSelector').textContent = textoListo();
+    document.getElementById('vajillasSelector').querySelectorAll('.chip').forEach(c => c.classList.toggle('sel', vajillaPuesta(c.dataset.id)));
+  },
+  'selector-vajilla': el => {
+    const ids = piezasDeVajilla(el.dataset.id).map(p => p.id), quitar = vajillaPuesta(el.dataset.id);
+    borrador.pieza_ids = borrador.pieza_ids.filter(x => !ids.includes(x));
+    if (!quitar) borrador.pieza_ids.push(...ids);
+    document.querySelectorAll('#resultadosSelector .tarjeta').forEach(t => t.classList.toggle('sel', borrador.pieza_ids.includes(t.dataset.id)));
+    document.querySelectorAll('#vajillasSelector .chip').forEach(c => c.classList.toggle('sel', vajillaPuesta(c.dataset.id)));
     document.getElementById('listoSelector').textContent = textoListo();
   },
   'quitar-pieza-mesa': el => {
@@ -1214,6 +1311,32 @@ const acciones = {
     } catch (e) { fallo(e); }
   },
 
+  'guardar-vajilla': el => guardar(el, async () => {
+    const b = borrador, nombre = b.nombre.trim();
+    if (!nombre) { alert('Ponle un nombre a la vajilla.'); throw null; }
+    const guardada = await backend.guardar('vajillas', b.id ? { id: b.id, nombre } : { nombre });
+    b.id = guardada.id;   // si algo falla a medias, al reintentar no se crea otra
+    reemplazar(estado.vajillas, guardada); ordenar();
+    const cambian = estado.piezas.filter(p => (p.vajilla_id === b.id) !== b.pieza_ids.includes(p.id));
+    for (const p of cambian) {
+      reemplazar(estado.piezas, await backend.guardar('piezas', {
+        id: p.id, vajilla_id: b.pieza_ids.includes(p.id) ? b.id : null, updated_at: new Date().toISOString() }));
+    }
+    aviso('Guardada ✓');
+    trasGuardar(b, '#/vajilla/' + b.id);
+  }),
+  'borrar-vajilla': async el => {
+    const v = vajilla(el.dataset.id);
+    if (!confirm(`¿Deshacer la vajilla «${v.nombre}»?\n\nSus piezas NO se borran; quedarán sueltas.`)) return;
+    try {
+      await backend.borrar('vajillas', v.id);
+      estado.vajillas = estado.vajillas.filter(x => x.id !== v.id);
+      estado.piezas.forEach(p => { if (p.vajilla_id === v.id) p.vajilla_id = null; });
+      aviso('Hecho');
+      retroceder();
+    } catch (e) { fallo(e); }
+  },
+
   'nuevo-lugar': async () => { if (await crearLugar()) pintar(); },
   'renombrar-lugar': async el => {
     const u = ubicacion(el.dataset.id);
@@ -1263,6 +1386,12 @@ async function crearLugar() {
   try { const u = await backend.guardar('ubicaciones', { nombre }); estado.ubicaciones.push(u); ordenar(); return u; }
   catch (e) { fallo(e); return null; }
 }
+async function crearVajilla() {
+  const nombre = prompt('¿Cómo se llama la vajilla?\nEj.: «La Cartuja azul»')?.trim();
+  if (!nombre) return null;
+  try { const v = await backend.guardar('vajillas', { nombre }); estado.vajillas.push(v); ordenar(); return v; }
+  catch (e) { fallo(e); return null; }
+}
 function refrescarResultados() {
   const cont = document.getElementById('resultados');
   if (cont) { cont.innerHTML = resultadosColeccion(); cargarFotos(cont); }
@@ -1302,6 +1431,12 @@ document.addEventListener('change', async e => {
     if (u) b.ubicacion_id = u.id;   // si cancela, se queda el que tenía
     t.innerHTML = opcionesLugar(b.ubicacion_id);
     t.value = b.ubicacion_id;
+  }
+  if (t.id === 'f-vajilla' && t.value === '__nuevo') {
+    const b = borrador, v = await crearVajilla();
+    if (v) b.vajilla_id = v.id;
+    t.innerHTML = opcionesVajilla(b.vajilla_id);
+    t.value = b.vajilla_id;
   }
   if (t.id === 'entradaFoto' && t.files.length) {
     const b = borrador, archivos = [...t.files];
