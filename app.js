@@ -82,9 +82,23 @@ const FONDO_COLOR = Object.fromEntries(COLORES);
 // =====================================================================
 //  Almacenamiento: Supabase (real) o navegador (modo prueba)
 // =====================================================================
+// Junto a cada foto se guarda una miniatura para las listas: 2026/abc.jpg → 2026/abc_mini.jpg
+const rutaMini = ruta => ruta.replace(/\.jpg$/, '') + '_mini.jpg';
+
 function backendSupabase(sb) {
   const cacheUrls = new Map();   // ruta → { url, hasta }: los enlaces duran 24 h, se renuevan a las 20
   const comprobar = ({ data, error }) => { if (error) throw error; return data; };
+  // La API devuelve como mucho 1.000 filas por petición: se piden por tandas hasta tenerlas todas
+  async function leerTabla(tabla, columna, opciones) {
+    const filas = [];
+    for (;;) {
+      const r = await sb.from(tabla).select('*', { count: 'exact' }).order(columna, opciones).order('id')
+        .range(filas.length, filas.length + 999);
+      const lote = comprobar(r);
+      filas.push(...lote);
+      if (!lote.length || filas.length >= r.count) return filas;
+    }
+  }
   return {
     demo: false,
     async sesion() {
@@ -95,13 +109,14 @@ function backendSupabase(sb) {
     async entrar(email, clave) { comprobar(await sb.auth.signInWithPassword({ email, password: clave })); },
     async salir() { await sb.auth.signOut(); },
     async cargarTodo() {
+      const recientes = { ascending: false };
       const [ubicaciones, piezas, mesas, inspiraciones, deseos] = await Promise.all([
-        sb.from('ubicaciones').select('*').order('nombre'),
-        sb.from('piezas').select('*').order('created_at', { ascending: false }),
-        sb.from('mesas').select('*').order('fecha', { ascending: false, nullsFirst: false }),
-        sb.from('inspiraciones').select('*').order('created_at', { ascending: false }),
-        sb.from('deseos').select('*').order('created_at', { ascending: false }),
-      ].map(p => p.then(comprobar)));
+        leerTabla('ubicaciones', 'nombre'),
+        leerTabla('piezas', 'created_at', recientes),
+        leerTabla('mesas', 'fecha', { ascending: false, nullsFirst: false }),
+        leerTabla('inspiraciones', 'created_at', recientes),
+        leerTabla('deseos', 'created_at', recientes),
+      ]);
       return { ubicaciones, piezas, mesas, inspiraciones, deseos };
     },
     async guardar(tabla, fila) {
@@ -110,16 +125,21 @@ function backendSupabase(sb) {
       return comprobar(await q.select().single());
     },
     async borrar(tabla, id) { comprobar(await sb.from(tabla).delete().eq('id', id)); },
-    async subirFoto(blob) {
+    async subirFoto(blob, mini) {
       const ruta = `${new Date().getFullYear()}/${crypto.randomUUID()}.jpg`;
       comprobar(await sb.storage.from('fotos').upload(ruta, blob, { contentType: 'image/jpeg' }));
+      // Si la miniatura fallara no pasa nada: en las listas se usará la foto grande
+      const { error } = await sb.storage.from('fotos').upload(rutaMini(ruta), mini, { contentType: 'image/jpeg' });
+      if (error) console.warn('Sin miniatura', error);
       return ruta;
     },
-    async borrarFotos(rutas) { if (rutas.length) await sb.storage.from('fotos').remove(rutas); },
+    async borrarFotos(rutas) {
+      if (rutas.length) comprobar(await sb.storage.from('fotos').remove(rutas.flatMap(r => [r, rutaMini(r)])));
+    },
     async urlsFotos(rutas) {
       const faltan = [...new Set(rutas)].filter(r => !(cacheUrls.get(r)?.hasta > Date.now()));
-      if (faltan.length) {
-        const datos = comprobar(await sb.storage.from('fotos').createSignedUrls(faltan, 60 * 60 * 24));
+      for (let i = 0; i < faltan.length; i += 200) {
+        const datos = comprobar(await sb.storage.from('fotos').createSignedUrls(faltan.slice(i, i + 200), 60 * 60 * 24));
         datos.forEach(d => d.signedUrl && cacheUrls.set(d.path, { url: d.signedUrl, hasta: Date.now() + 20 * 36e5 }));
       }
       return Object.fromEntries(rutas.map(r => [r, cacheUrls.get(r)?.url]));
@@ -160,14 +180,15 @@ function backendLocal() {
       return structuredClone(nueva);
     },
     async borrar(tabla, idFila) { db[tabla] = db[tabla].filter(x => x.id !== idFila); persistir(); },
-    async subirFoto(blob) {
-      const dataUrl = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
-      const ruta = 'local/' + id();
-      try { localStorage.setItem('vajillas-foto-' + ruta, dataUrl); }
+    async subirFoto(blob, mini) {
+      const leer = b => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
+      const [dataUrl, dataMini] = [await leer(blob), await leer(mini)];
+      const ruta = 'local/' + id() + '.jpg';
+      try { localStorage.setItem('vajillas-foto-' + ruta, dataUrl); localStorage.setItem('vajillas-foto-' + rutaMini(ruta), dataMini); }
       catch { throw new Error('En el modo prueba ya no caben más fotos en este navegador.'); }
       return ruta;
     },
-    async borrarFotos(rutas) { rutas.forEach(r => localStorage.removeItem('vajillas-foto-' + r)); },
+    async borrarFotos(rutas) { rutas.flatMap(r => [r, rutaMini(r)]).forEach(r => localStorage.removeItem('vajillas-foto-' + r)); },
     async urlsFotos(rutas) { return Object.fromEntries(rutas.map(r => [r, localStorage.getItem('vajillas-foto-' + r)])); },
   };
 }
@@ -207,11 +228,26 @@ function ordenar() {
   estado.ubicaciones.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   estado.mesas.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
 }
-// Las publicaciones marcadas «No es una mesa» se borran del todo (con sus fotos) pasados 2 días
+// Borra una mesa con sus fotos. Si vino de Instagram queda solo una marca vacía con su origen_id,
+// para que no vuelva a aparecer si se repite la importación.
+const TITULO_MARCA = '(descartada)';
+async function eliminarMesa(m) {
+  if (m.origen_id) {
+    await backend.borrarFotos(m.fotos || []);
+    await backend.guardar('mesas', {
+      id: m.id, revision: 'descartada', titulo: TITULO_MARCA, notas: null, invitados: null, fotos: [], pieza_ids: [],
+      comensales: null, instagram_url: null, updated_at: new Date().toISOString(),
+    });
+  } else {
+    await backend.borrar('mesas', m.id);
+    await backend.borrarFotos(m.fotos || []).catch(() => {});
+  }
+}
+// Las publicaciones marcadas «No es una mesa» se eliminan pasados 2 días
 async function limpiarDescartadas(lista) {
   const limite = new Date(Date.now() - 2 * 864e5).toISOString();
-  for (const m of lista.filter(m => (m.updated_at || '') < limite)) {
-    try { await backend.borrarFotos(m.fotos || []); await backend.borrar('mesas', m.id); }
+  for (const m of lista.filter(m => m.titulo !== TITULO_MARCA && (m.updated_at || '') < limite)) {
+    try { await eliminarMesa(m); }
     catch (e) { console.warn('No se pudo limpiar', e); return; }
   }
 }
@@ -292,13 +328,18 @@ async function comprimir(file, max = 1600, calidad = 0.8) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-// Las <img data-foto="ruta"> se rellenan después de pintar la pantalla
+// Las <img data-foto="ruta"> se rellenan después de pintar la pantalla; con data-mini, usan la miniatura
 async function cargarFotos(raiz) {
   const imgs = [...raiz.querySelectorAll('img[data-foto]')];
   if (!imgs.length) return;
   try {
-    const urls = await backend.urlsFotos(imgs.map(i => i.dataset.foto));
-    imgs.forEach(i => { if (urls[i.dataset.foto]) i.src = urls[i.dataset.foto]; });
+    const rutaDe = i => ('mini' in i.dataset ? rutaMini(i.dataset.foto) : i.dataset.foto);
+    const urls = await backend.urlsFotos(imgs.map(rutaDe));
+    imgs.forEach(i => { if (urls[rutaDe(i)]) i.src = urls[rutaDe(i)]; });
+    const sinMini = imgs.filter(i => !urls[rutaDe(i)] && 'mini' in i.dataset);
+    if (!sinMini.length) return;
+    const grandes = await backend.urlsFotos(sinMini.map(i => i.dataset.foto));
+    sinMini.forEach(i => { if (grandes[i.dataset.foto]) i.src = grandes[i.dataset.foto]; });
   } catch (e) { console.warn('No se pudieron cargar las fotos', e); }
 }
 
@@ -320,7 +361,7 @@ function navegacion(activa) {
 }
 
 function fotoOIcono(ruta, icono) {
-  return ruta ? `<img data-foto="${esc(ruta)}" alt="" loading="lazy">` : icono;
+  return ruta ? `<img data-foto="${esc(ruta)}" data-mini alt="" loading="lazy">` : icono;
 }
 
 function tarjetaPieza(p, { seleccionable = false, sel = false, meta = null } = {}) {
@@ -426,7 +467,7 @@ const dato = (et, val) => `<div class="dato"><div class="et">${et}</div><div cla
 function mosaico(piezas) {
   const fotos = piezas.map(p => p.fotos?.[0]).filter(Boolean).slice(0, 4);
   if (!fotos.length) return galeria([], ICONOS.mesa);
-  return `<div class="mosaico n${fotos.length}">${fotos.map(f => `<img data-foto="${esc(f)}" alt="">`).join('')}</div>`;
+  return `<div class="mosaico n${fotos.length}">${fotos.map(f => `<img data-foto="${esc(f)}" ${fotos.length > 1 ? 'data-mini' : ''} alt="">`).join('')}</div>`;
 }
 function galeria(fotos, icono) {
   if (!fotos?.length) return `<div class="galeria"><div class="sin-foto">${icono}</div></div>`;
@@ -482,7 +523,7 @@ function opcionesLugar(sel) {
 function editorFotos() {
   const b = borrador;
   return b.fotos.map((f, i) => `<div class="thumb">
-      <img ${f.blob ? `src="${f.url}"` : `data-foto="${esc(f.ruta)}"`} alt="">
+      <img ${f.blob ? `src="${f.url}"` : `data-foto="${esc(f.ruta)}" data-mini`} alt="">
       <button data-accion="quitar-foto" data-i="${i}" aria-label="Quitar foto">✕</button>
     </div>`).join('') +
     `<label class="thumb anadir ${b.fotos.length ? '' : 'grande'}">
@@ -660,7 +701,7 @@ function bloqueInstagram() {
 function piezasDeBorrador() {
   const ps = borrador.pieza_ids.map(pieza).filter(Boolean);
   return `${avisoFaltas(borrador.pieza_ids, borrador.comensales)}${ps.length ? `<div class="mini-rejilla">${ps.map(p => `<div class="thumb">
-      ${p.fotos?.[0] ? `<img data-foto="${esc(p.fotos[0])}" alt="">` : `<span class="icono">${iconoDe(p)}</span>`}
+      ${p.fotos?.[0] ? `<img data-foto="${esc(p.fotos[0])}" data-mini alt="">` : `<span class="icono">${iconoDe(p)}</span>`}
       <button data-accion="quitar-pieza-mesa" data-id="${p.id}" aria-label="Quitar ${esc(p.nombre)}">✕</button>
     </div>`).join('')}</div>` : ''}
     <button class="btn secundario" data-accion="abrir-selector">${ps.length ? `Cambiar piezas (${ps.length})` : '＋ Elegir de mi colección'}</button>`;
@@ -1117,8 +1158,7 @@ const acciones = {
     const m = mesa(el.dataset.id);
     if (!confirm(`¿Seguro que quieres borrar la mesa «${m.titulo}»? Las piezas no se borran.`)) return;
     try {
-      await backend.borrar('mesas', m.id);
-      await backend.borrarFotos(m.fotos || []).catch(() => {});
+      await eliminarMesa(m);
       estado.mesas = estado.mesas.filter(x => x.id !== m.id);
       aviso('Borrada');
       retroceder();
@@ -1208,7 +1248,7 @@ async function guardar(boton, trabajo) {
 async function subirFotos(b) {
   const rutas = [];
   for (const f of b.fotos) {
-    if (f.blob) { f.ruta = await backend.subirFoto(f.blob); URL.revokeObjectURL(f.url); delete f.blob; }
+    if (f.blob) { f.ruta = await backend.subirFoto(f.blob, await comprimir(f.blob, 600, 0.7)); URL.revokeObjectURL(f.url); delete f.blob; }
     rutas.push(f.ruta);
   }
   return rutas;

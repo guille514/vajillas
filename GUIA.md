@@ -99,7 +99,7 @@ Para actualizar la app más adelante basta con `git add .`, `git commit -m "..."
 - Sin instalación ni compilación: HTML, CSS y JavaScript puros ([index.html](index.html), [estilos.css](estilos.css), [app.js](app.js)).
 - Si `config.js` está vacío, la app funciona en **modo prueba** (datos solo en el navegador). Útil para probar cambios en local:
   `python -m http.server 8765` y abrir <http://localhost:8765>.
-- Las fotos se reducen en el propio iPhone a 1600 px antes de subirse (unos 200–400 KB cada una). El plan gratis de Supabase da 1 GB de fotos (≈ 3.000 fotos) y 500 MB de base de datos.
+- Las fotos se reducen en el propio iPhone a 1600 px antes de subirse (unos 200–400 KB cada una) y se guarda además una miniatura de unos 50 KB para que las listas vayan rápidas. El plan gratis de Supabase da 1 GB de fotos (≈ 3.000 fotos) y 500 MB de base de datos.
 - **Aviso del plan gratuito:** Supabase pausa los proyectos gratuitos tras 7 días **sin ningún uso**. Si tu madre la usa con regularidad no pasa nada; si se pausa, se reactiva con un clic desde el panel de Supabase sin perder datos.
 - **Copia de seguridad automática en la nube:** cada noche, GitHub Actions copia los datos y todas las fotos al repositorio privado `guille514/vajillas-copias`. No depende de ningún ordenador y de paso mantiene activo el proyecto de Supabase. Si falla, GitHub avisa por correo. Necesita el secreto `SUPABASE_SECRET_KEY` en ese repositorio; los detalles están en su README.
 - Los iconos se regeneran con `python herramientas/generar_iconos.py .`

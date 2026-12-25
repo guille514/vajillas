@@ -27,6 +27,7 @@ except ImportError:
 
 RAIZ = Path(__file__).resolve().parent.parent
 LADO_MAX, CALIDAD = 1600, 80          # igual que las fotos que se suben desde la app
+LADO_MINI, CALIDAD_MINI = 600, 70     # miniatura para las listas (ruta_mini.jpg)
 EXT_FOTO = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".gif"}
 
 PALABRAS_MESA = [  # cuantas más aparezcan en el texto, antes sale en la revisión
@@ -119,12 +120,12 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
          "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
 
-def comprimir(ruta):
+def comprimir(ruta, lado=LADO_MAX, calidad=CALIDAD):
     with Image.open(ruta) as img:
         img = ImageOps.exif_transpose(img).convert("RGB")
-        img.thumbnail((LADO_MAX, LADO_MAX))
+        img.thumbnail((lado, lado))
         buf = io.BytesIO()
-        img.save(buf, "JPEG", quality=CALIDAD, optimize=True)
+        img.save(buf, "JPEG", quality=calidad, optimize=True)
         return buf.getvalue()
 
 
@@ -177,18 +178,20 @@ class Supabase:
     def ya_importadas(self):
         ids, desde = set(), 0
         while True:
-            filas = self._pedir("GET", "/rest/v1/mesas?select=origen_id&origen_id=not.is.null",
+            filas = self._pedir("GET", "/rest/v1/mesas?select=origen_id&origen_id=not.is.null&order=id",
                                 cabeceras={"Range": f"{desde}-{desde + 999}"})
             ids.update(f["origen_id"] for f in filas)
             if len(filas) < 1000:
                 return ids
             desde += 1000
 
-    def subir_foto(self, datos, carpeta):
-        ruta = f"instagram/{carpeta}/{uuid.uuid4()}.jpg"
-        self._pedir("POST", "/storage/v1/object/fotos/" + parse.quote(ruta), datos,
-                    {"Content-Type": "image/jpeg"})
-        return ruta
+    def subir_foto(self, archivo, carpeta):
+        base = f"instagram/{carpeta}/{uuid.uuid4()}"
+        for ruta, datos in ((base + ".jpg", comprimir(archivo)),
+                            (base + "_mini.jpg", comprimir(archivo, LADO_MINI, CALIDAD_MINI))):
+            self._pedir("POST", "/storage/v1/object/fotos/" + parse.quote(ruta), datos,
+                        {"Content-Type": "image/jpeg"})
+        return base + ".jpg"
 
     def crear_mesa(self, fila):
         self._pedir("POST", "/rest/v1/mesas", fila, {"Prefer": "return=minimal"})
@@ -220,7 +223,7 @@ def main():
     if args.prueba:
         muestra = [f for p in pubs for f in p["fotos"]][:25]
         if muestra:
-            media = sum(len(comprimir(f)) for f in muestra) / len(muestra)
+            media = sum(len(comprimir(f)) + len(comprimir(f, LADO_MINI, CALIDAD_MINI)) for f in muestra) / len(muestra)
             print(f"Espacio aproximado tras reducir las fotos: {media * n_fotos / 1e6:.1f} MB "
                   f"(de 1.000 MB del plan gratuito)")
         print("\nEjemplos de cómo quedarán (las más probables primero):")
@@ -242,7 +245,7 @@ def main():
     for i, p in enumerate(pendientes, 1):
         fecha = datetime.fromtimestamp(p["ts"])
         try:
-            rutas = [sb.subir_foto(comprimir(f), fecha.year) for f in p["fotos"]]
+            rutas = [sb.subir_foto(f, fecha.year) for f in p["fotos"]]
             sb.crear_mesa({
                 "titulo": titulo_de(p["texto"], fecha), "fecha": fecha.date().isoformat(),
                 "notas": p["texto"] or None, "fotos": rutas,

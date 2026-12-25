@@ -1,9 +1,9 @@
 # Importar las publicaciones antiguas de Instagram
 
-Cada publicación entra en la app como una mesa **por revisar**. En la pestaña *Mesas* le aparecerá un aviso amarillo, «📥 N publicaciones de Instagram por revisar». Desde ahí va decidiendo, una a una:
+Cada publicación entra en la app como una mesa **por revisar**. En la pestaña *Mesas* le aparecerá un aviso amarillo, «N publicaciones de Instagram por revisar». Desde ahí va decidiendo, una a una:
 
 - **Sí, es una mesa** → pasa a *Mis mesas*, marcada como publicada. Puede cambiarle el nombre y, si quiere, apuntar las piezas que usó.
-- **No es una mesa** → se descarta. Se borra del todo, fotos incluidas, a los 2 días. Hay un botón *Deshacer*.
+- **No es una mesa** → se descarta. A los 2 días se borran su texto y sus fotos, y no vuelve a aparecer aunque se repita la importación. Hay un botón *Deshacer*.
 - **Decidir más tarde** → la pasa al final de la cola.
 
 Las publicaciones cuyo texto habla de mesa, vajilla, Navidad, cena… salen primero.
@@ -41,7 +41,7 @@ python importador/importar_instagram.py "C:\ruta\al\instagram-descarga.zip"
 
 Te pedirá el correo y la contraseña de una cuenta de El ajuar de Teresa (la tuya vale). Con unas 600 publicaciones tarda unos 10–20 minutos.
 
-- Si se corta o da algún error, **vuelve a ejecutar el mismo comando**: salta lo ya importado y reintenta el resto.
+- Si se corta o da algún error, **vuelve a ejecutar el mismo comando**: salta lo ya importado (también lo que ella descartó o borró) y reintenta el resto.
 - `--solo-portada` sube solo la primera foto de cada publicación, si quieres ahorrar espacio.
 - `--limite 20` importa solo las 20 más recientes, para hacer una prueba real pequeña.
 

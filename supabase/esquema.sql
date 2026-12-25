@@ -43,7 +43,8 @@ alter table mesas add column if not exists publicada_at date;
 alter table mesas add column if not exists instagram_url text;
 
 -- Importación de publicaciones antiguas de Instagram
--- revision: null = mesa normal · 'pendiente' = importada, por revisar · 'descartada' = no era una mesa (se limpia sola)
+-- revision: null = mesa normal · 'pendiente' = importada, por revisar · 'descartada' = no era una mesa (a los 2 días se vacía sola;
+-- queda la fila con su origen_id para que no vuelva a importarse)
 alter table mesas add column if not exists revision text check (revision in ('pendiente', 'descartada'));
 alter table mesas add column if not exists relevancia integer not null default 0;
 alter table mesas add column if not exists origen_id text unique;
