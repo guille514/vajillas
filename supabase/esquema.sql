@@ -29,6 +29,9 @@ create table if not exists piezas (
 alter table piezas add column if not exists subtipo text;
 alter table piezas add column if not exists medida text;
 
+-- Último sitio donde estuvo la pieza, para devolverla tras un cambio de temporada («Cambio de armario»)
+alter table piezas add column if not exists ubicacion_anterior_id uuid references ubicaciones(id) on delete set null;
+
 -- Vajillas: agrupan piezas que van a juego (cada pieza es como mucho de una; al borrar la vajilla, las piezas quedan sueltas)
 create table if not exists vajillas (
   id          uuid primary key default gen_random_uuid(),

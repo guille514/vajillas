@@ -24,6 +24,7 @@ document.documentElement.dataset.estacion = ESTACION;
 const svg = cuerpo => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${cuerpo}</svg>`;
 const trazo = d => svg(`<path d="${d}"/>`);
 const ICONOS = {
+  cambio: trazo('M4 8h15l-4-4M20 16H5l4 4'),
   // Navegación
   plato: svg('<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/>'),
   mesa: svg('<circle cx="12" cy="12" r="5.5"/><path d="M3 4v5a1.5 1.5 0 0 0 3 0V4M4.5 9v11M19.5 4c-1.4 1.2-2 3-2 5.5V12h2v8"/>'),
@@ -151,6 +152,14 @@ function backendSupabase(sb) {
       const q = id ? sb.from(tabla).update(datos).eq('id', id) : sb.from(tabla).insert(datos);
       return comprobar(await q.select().single());
     },
+    // El mismo cambio en muchas filas a la vez, por tandas para no pasarse del largo de la dirección
+    async guardarVarias(tabla, ids, datos) {
+      const filas = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        filas.push(...comprobar(await sb.from(tabla).update(datos).in('id', ids.slice(i, i + 100)).select()));
+      }
+      return filas;
+    },
     async borrar(tabla, id) { comprobar(await sb.from(tabla).delete().eq('id', id)); },
     async subirFoto(blob, mini) {
       const ruta = `${new Date().getFullYear()}/${crypto.randomUUID()}.jpg`;
@@ -206,6 +215,11 @@ function backendLocal() {
       if (i >= 0) lista[i] = nueva; else lista.unshift(nueva);
       persistir();
       return structuredClone(nueva);
+    },
+    async guardarVarias(tabla, ids, datos) {
+      db[tabla] = db[tabla].map(x => (ids.includes(x.id) ? { ...x, ...datos } : x));
+      persistir();
+      return structuredClone(db[tabla].filter(x => ids.includes(x.id)));
     },
     async borrar(tabla, idFila) { db[tabla] = db[tabla].filter(x => x.id !== idFila); persistir(); },
     async subirFoto(blob, mini) {
@@ -285,6 +299,25 @@ const mesa = id => estado.mesas.find(m => m.id === id);
 const ubicacion = id => estado.ubicaciones.find(u => u.id === id);
 const vajilla = id => estado.vajillas.find(v => v.id === id);
 const piezasDeVajilla = id => estado.piezas.filter(p => p.vajilla_id === id);
+// Cada pieza recuerda el último sitio donde estuvo, para poder devolverla (cambios de temporada)
+const lugarAnterior = p => (p.ubicacion_anterior_id !== p.ubicacion_id && ubicacion(p.ubicacion_anterior_id)) || null;
+const anteriorAlMover = (p, destino) => {
+  const actual = p?.ubicacion_id || null, anterior = p?.ubicacion_anterior_id || null;
+  if (actual === destino) return anterior;
+  return actual || (anterior === destino ? null : anterior);
+};
+// cambios: [[pieza, id del lugar nuevo], …]. Se guardan juntas las que van del mismo sitio al mismo sitio
+async function moverPiezas(cambios) {
+  const grupos = {};
+  for (const [p, destino] of cambios) {
+    if (p.ubicacion_id === destino) continue;
+    const datos = { ubicacion_id: destino, ubicacion_anterior_id: anteriorAlMover(p, destino) };
+    (grupos[JSON.stringify(datos)] ||= { datos, ids: [] }).ids.push(p.id);
+  }
+  for (const { datos, ids } of Object.values(grupos)) {
+    (await backend.guardarVarias('piezas', ids, { ...datos, updated_at: new Date().toISOString() })).forEach(f => reemplazar(estado.piezas, f));
+  }
+}
 const inspiracion = id => estado.inspiraciones.find(i => i.id === id);
 const deseo = id => estado.deseos.find(d => d.id === id);
 // Una mesa es «próxima» si es de un día futuro, o de hoy y aún sin fotos
@@ -490,6 +523,7 @@ function vistaPieza(id) {
       ${p.marca ? dato('Marca', esc(p.marca)) : ''}
       ${colores ? dato('Colores', `<div class="chips envolver">${colores}</div>`) : ''}
       ${dato('Dónde está', lugar ? `<a href="#/lugar/${lugar.id}">${esc(lugar.nombre)}</a>` : '<span style="color:var(--muted)">Sin indicar</span>')}
+      ${lugarAnterior(p) ? dato('Antes estaba en', `<a href="#/lugar/${lugarAnterior(p).id}">${esc(lugarAnterior(p).nombre)}</a>`) : ''}
       ${p.notas ? dato('Notas', `<div class="notas">${esc(p.notas)}</div>`) : ''}
     </div>
     ${hermanas.length ? `<h2 class="seccion">${ICONOS.vajilla} De la misma vajilla</h2>
@@ -788,11 +822,15 @@ function vistaVajilla(id) {
   const v = vajilla(id);
   if (!v) return noEncontrado();
   const piezas = piezasDeVajilla(id);
+  const sitios = [...new Set(piezas.map(p => ubicacion(p.ubicacion_id)).filter(Boolean))];
+  const antes = [...new Set(piezas.map(lugarAnterior).filter(Boolean))];
   return `<div class="pagina">
     ${cabecera('', { volver: true, derecha: `<a class="btn secundario pequeno" href="#/vajilla/${id}/editar">Editar</a>` })}
     ${piezas.some(p => p.fotos?.length) ? mosaico(piezas) : galeria([], ICONOS.vajilla)}
     <h1 class="titulo-detalle">${esc(v.nombre)}</h1>
-    <p class="subtitulo">${piezas.length ? plural(piezas.length, 'pieza', 'piezas') : 'Todavía no tiene piezas.'}</p>
+    <p class="subtitulo">${piezas.length ? plural(piezas.length, 'pieza', 'piezas') : 'Todavía no tiene piezas.'}${sitios.length ? ` · en ${sitios.map(u => `<a href="#/lugar/${u.id}">${esc(u.nombre)}</a>`).join(', ')}` : ''}</p>
+    ${antes.length ? `<button class="btn secundario" data-accion="devolver-vajilla" data-id="${id}">${ICONOS.casa} ${
+      antes.length === 1 ? `Llevar otra vez a «${esc(antes[0].nombre)}»` : 'Llevar cada pieza a donde estaba antes'}</button><div style="height:14px"></div>` : ''}
     ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p, { meta: `${p.cantidad > 1 ? p.cantidad + ' · ' : ''}${esc(tipoCompleto(p))}` })).join('')}</div>` : ''}
     <div class="botonera">
       <a class="btn secundario" href="#/vajilla/${id}/editar">Añadir o quitar piezas</a>
@@ -850,9 +888,59 @@ function vistaLugar(id) {
   return `<div class="pagina">
     ${cabecera(u.nombre, { volver: true, derecha: id === 'ninguno' ? '' : `<button class="btn secundario pequeno" data-accion="renombrar-lugar" data-id="${id}">Cambiar nombre</button>` })}
     <p class="subtitulo">${plural(piezas.length, 'pieza guardada aquí', 'piezas guardadas aquí')}</p>
+    ${id === 'ninguno' || !estado.piezas.length ? '' : `<a class="btn" href="#/lugar/${id}/cambio">${ICONOS.cambio} Cambio de armario</a><div style="height:14px"></div>`}
     ${piezas.length ? `<div class="rejilla">${piezas.map(p => tarjetaPieza(p, { meta: `${p.cantidad > 1 ? p.cantidad + ' · ' : ''}${esc(tipoCompleto(p))}` })).join('')}</div>` : ''}
     ${id === 'ninguno' ? '' : `<div class="botonera"><button class="btn peligro" data-accion="borrar-lugar" data-id="${id}">Borrar este lugar</button></div>`}
   </div>${navegacion('lugares')}`;
+}
+
+// ---------- Cambio de armario: qué sale de un lugar y qué entra, todo de una vez ----------
+const candidatas = lado => estado.piezas.filter(p => (p.ubicacion_id === borrador.lugar_id) === (lado === 'salen'));
+const estabanAqui = () => candidatas('entran').filter(p => p.ubicacion_anterior_id === borrador.lugar_id);
+// «Cada cosa a donde estaba antes» solo vale si se sabe el sitio de todas las que salen
+const puedenVolver = () => borrador.salen.length > 0 && borrador.salen.every(id => lugarAnterior(pieza(id)));
+function vistaCambio(id) {
+  const u = ubicacion(id);
+  if (!u) return noEncontrado();
+  const clave = 'cambio:' + id;
+  if (!borrador || borrador.clave !== clave) {
+    borrador = { clave, esCambio: true, lugar_id: id, salen: [], entran: [], destino: '', lado: '', pieza_ids: [] };
+  }
+  const b = borrador, nombre = esc(u.nombre), antes = estabanAqui().filter(p => !b.entran.includes(p.id));
+  return `<div class="pagina sin-nav">
+    ${cabecera('Cambio de armario', { volver: true })}
+    <p class="subtitulo">Para cambiar de golpe lo que hay en «${nombre}».</p>
+    <div class="campo"><span class="et">1. ¿Qué sale?</span>
+      ${candidatas('salen').length ? elegidasCambio('salen') : '<p class="subtitulo">Ahora no hay nada guardado aquí.</p>'}</div>
+    ${b.salen.length ? `<div class="campo"><label for="f-destino">¿Adónde va lo que sale?</label>
+      <select class="entrada" id="f-destino" data-campo="destino">${opcionesDestino()}</select></div>` : ''}
+    <div class="campo"><span class="et">2. ¿Qué entra?</span>
+      ${antes.length ? `<button class="btn secundario" data-accion="traer-anteriores">${ICONOS.cambio} Lo que estaba aquí antes (${antes.length})</button><div style="height:10px"></div>` : ''}
+      ${candidatas('entran').length ? elegidasCambio('entran') : '<p class="subtitulo">No hay piezas en otros sitios.</p>'}</div>
+    <div class="botonera">
+      <button class="btn" data-accion="hacer-cambio">Hacer el cambio</button>
+      <button class="btn secundario" data-accion="volver">Cancelar</button>
+    </div>
+  </div>`;
+}
+function elegidasCambio(lado) {
+  const ps = borrador[lado].map(pieza).filter(Boolean);
+  return `${ps.length ? `<div class="mini-rejilla">${ps.map(p => `<div class="thumb">
+      ${p.fotos?.[0] ? `<img data-foto="${esc(p.fotos[0])}" data-mini alt="">` : `<span class="icono">${iconoDe(p)}</span>`}
+      <button data-accion="quitar-del-cambio" data-lado="${lado}" data-id="${p.id}" aria-label="Quitar ${esc(p.nombre)}">✕</button>
+    </div>`).join('')}</div>` : ''}
+    <button class="btn secundario" data-accion="elegir-cambio" data-lado="${lado}">${ps.length ? `Cambiar piezas (${ps.length})` : lado === 'salen' ? 'Elegir lo que sale' : 'Elegir lo que entra'}</button>`;
+}
+function opcionesDestino() {
+  const sel = borrador.destino, op = (v, t) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`;
+  return `${op('', '— Elige un sitio —')}
+    ${puedenVolver() ? op('__antes', 'Cada cosa a donde estaba antes') : ''}
+    ${estado.ubicaciones.filter(u => u.id !== borrador.lugar_id).map(u => op(u.id, esc(u.nombre))).join('')}
+    <option value="__nuevo">＋ Añadir un lugar nuevo…</option>`;
+}
+function repintarCambio() {
+  if (!borrador.salen.length || (borrador.destino === '__antes' && !puedenVolver())) borrador.destino = '';
+  pintar();
 }
 
 // ---------- Revisión de publicaciones importadas de Instagram ----------
@@ -1024,7 +1112,7 @@ function abrirSelector() {
   capa.className = 'capa'; capa.id = 'selector';
   capa.innerHTML = `<div class="pagina sin-nav" style="padding-bottom:0">
       <div class="cabecera"><h1>Elige las piezas</h1></div>
-      <p class="subtitulo">${borrador.esVajilla ? 'Toca las que forman esta vajilla.' : borrador.futura ? 'Toca las que vas a usar.' : 'Toca las que usaste en esta mesa.'}</p>
+      <p class="subtitulo">${borrador.esCambio ? (borrador.lado === 'salen' ? 'Toca lo que vas a quitar de aquí.' : 'Toca lo que vas a poner aquí.') : borrador.esVajilla ? 'Toca las que forman esta vajilla.' : borrador.futura ? 'Toca las que vas a usar.' : 'Toca las que usaste en esta mesa.'}</p>
       <input class="buscador" id="buscarSelector" type="search" placeholder="Buscar…" autocomplete="off">
       <div id="vajillasSelector">${vajillasSelector()}</div>
       <div id="resultadosSelector">${resultadosSelector()}</div>
@@ -1035,16 +1123,20 @@ function abrirSelector() {
   cargarFotos(capa);
 }
 const textoListo = () => `Listo${borrador.pieza_ids.length ? ` · ${plural(borrador.pieza_ids.length, 'pieza', 'piezas')}` : ''}`;
-// Al elegir piezas para una mesa, cada vajilla se puede poner entera de un toque
-const vajillaPuesta = id => piezasDeVajilla(id).every(p => borrador.pieza_ids.includes(p.id));
+// Al elegir piezas para una mesa o un cambio de armario, cada vajilla se puede poner entera de un toque
+const elegibles = () => (borrador.esCambio ? candidatas(borrador.lado) : estado.piezas);
+const elegiblesDeVajilla = id => elegibles().filter(p => p.vajilla_id === id);
+const vajillaPuesta = id => elegiblesDeVajilla(id).every(p => borrador.pieza_ids.includes(p.id));
 function vajillasSelector() {
-  const con = borrador.esVajilla ? [] : estado.vajillas.filter(v => piezasDeVajilla(v.id).length);
+  const con = borrador.esVajilla ? [] : estado.vajillas.filter(v => elegiblesDeVajilla(v.id).length);
   return con.length ? `<div class="chips">${con.map(v =>
     `<button class="chip ${vajillaPuesta(v.id) ? 'sel' : ''}" data-accion="selector-vajilla" data-id="${v.id}">${ICONOS.vajilla} ${esc(v.nombre)}</button>`).join('')}</div>` : '';
 }
 function resultadosSelector() {
   if (!estado.piezas.length) return `<div class="vacio">Primero añade piezas a tu colección.</div>`;
-  const lista = filtrarPiezas(filtro.textoSelector, null);
+  const posibles = new Set(elegibles());
+  const lista = filtrarPiezas(filtro.textoSelector, null).filter(p => posibles.has(p));
+  if (!lista.length) return `<div class="vacio"><div class="ico">${ICONOS.lupa}</div>No hay nada que coincida.</div>`;
   return `<div class="rejilla">${lista.map(p => tarjetaPieza(p, {
     seleccionable: true, sel: borrador.pieza_ids.includes(p.id),
     // Una pieza solo puede ser de una vajilla: si ya está en otra, se avisa
@@ -1054,6 +1146,14 @@ function resultadosSelector() {
 function cerrarSelector() {
   document.getElementById('selector')?.remove();
   document.body.style.overflow = '';
+  if (borrador.esCambio) {
+    const b = borrador;
+    b[b.lado] = b.pieza_ids;
+    if (b.lado === 'salen' && !b.destino && puedenVolver()) b.destino = '__antes';
+    b.lado = ''; b.pieza_ids = [];
+    repintarCambio();
+    return;
+  }
   const cont = document.getElementById('piezasMesa');
   if (cont) { cont.innerHTML = piezasDeBorrador(); cargarFotos(cont); }
 }
@@ -1074,7 +1174,7 @@ function pintar() {
   // Cada entrada del historial recuerda de qué pantalla se venía
   if (!history.state) history.replaceState({ previa: rutaAnterior }, '');
   const partes = ruta.split('/').filter(Boolean);
-  const esForm = partes.at(-1) === 'editar' || ['nueva', 'planificar'].includes(partes[1]);
+  const esForm = ['editar', 'cambio'].includes(partes.at(-1)) || ['nueva', 'planificar'].includes(partes[1]);
   if (!esForm) borrador = null;
   document.getElementById('selector')?.remove();
   document.querySelector('.visor')?.remove();
@@ -1105,6 +1205,7 @@ function pintar() {
     else if (a === 'vajilla' && c === 'editar') html = vistaFormVajilla(b);
     else if (a === 'vajilla') html = vistaVajilla(b);
     else if (a === 'lugares') html = vistaLugares();
+    else if (a === 'lugar' && c === 'cambio') html = vistaCambio(b);
     else if (a === 'lugar') html = vistaLugar(b);
     else html = noEncontrado();
   }
@@ -1188,7 +1289,8 @@ const acciones = {
     const fila = {
       nombre: b.nombre.trim() || tipoCompleto(b) || 'Sin nombre', tipo: b.tipo || null,
       subtipo: b.subtipo || null, medida: b.medida.trim() || null, marca: b.marca.trim() || null,
-      cantidad: b.cantidad, colores: b.colores, ubicacion_id: b.ubicacion_id || null, vajilla_id: b.vajilla_id || null, notas: b.notas.trim() || null,
+      cantidad: b.cantidad, colores: b.colores, ubicacion_id: b.ubicacion_id || null,
+      ubicacion_anterior_id: anteriorAlMover(pieza(b.id), b.ubicacion_id || null), vajilla_id: b.vajilla_id || null, notas: b.notas.trim() || null,
       fotos: rutas, updated_at: new Date().toISOString(),
     };
     if (b.id) fila.id = b.id;
@@ -1220,7 +1322,7 @@ const acciones = {
     document.getElementById('vajillasSelector').querySelectorAll('.chip').forEach(c => c.classList.toggle('sel', vajillaPuesta(c.dataset.id)));
   },
   'selector-vajilla': el => {
-    const ids = piezasDeVajilla(el.dataset.id).map(p => p.id), quitar = vajillaPuesta(el.dataset.id);
+    const ids = elegiblesDeVajilla(el.dataset.id).map(p => p.id), quitar = vajillaPuesta(el.dataset.id);
     borrador.pieza_ids = borrador.pieza_ids.filter(x => !ids.includes(x));
     if (!quitar) borrador.pieza_ids.push(...ids);
     document.querySelectorAll('#resultadosSelector .tarjeta').forEach(t => t.classList.toggle('sel', borrador.pieza_ids.includes(t.dataset.id)));
@@ -1389,6 +1491,44 @@ const acciones = {
     } catch (e) { fallo(e); }
   },
 
+  'devolver-vajilla': async el => {
+    const v = vajilla(el.dataset.id), ps = piezasDeVajilla(v.id).filter(lugarAnterior);
+    const sitios = [...new Set(ps.map(p => lugarAnterior(p).nombre))];
+    if (!confirm(`¿Llevar ${plural(ps.length, 'pieza', 'piezas')} de «${v.nombre}» a ${sitios.map(s => `«${s}»`).join(' y ')}?`)) return;
+    await guardar(el, async () => {
+      await moverPiezas(ps.map(p => [p, lugarAnterior(p).id]));
+      aviso('Cambio hecho ✓');
+      pintar();
+    });
+  },
+  'elegir-cambio': el => {
+    borrador.lado = el.dataset.lado;
+    borrador.pieza_ids = [...borrador[borrador.lado]];
+    abrirSelector();
+  },
+  'quitar-del-cambio': el => {
+    borrador[el.dataset.lado] = borrador[el.dataset.lado].filter(x => x !== el.dataset.id);
+    repintarCambio();
+  },
+  'traer-anteriores': () => {
+    borrador.entran = [...new Set([...borrador.entran, ...estabanAqui().map(p => p.id)])];
+    repintarCambio();
+  },
+  'hacer-cambio': el => guardar(el, async () => {
+    const b = borrador;
+    if (!b.salen.length && !b.entran.length) { alert('Elige primero qué sale o qué entra.'); throw null; }
+    if (b.salen.length && !b.destino) { alert('Elige adónde va lo que sale.'); throw null; }
+    // Si falló a medias y se repite, lo que ya se movió no se vuelve a tocar
+    const salen = b.salen.map(pieza).filter(p => p?.ubicacion_id === b.lugar_id);
+    const entran = b.entran.map(pieza).filter(Boolean);
+    await moverPiezas([
+      ...salen.map(p => [p, b.destino === '__antes' ? lugarAnterior(p).id : b.destino]),
+      ...entran.map(p => [p, b.lugar_id]),
+    ]);
+    aviso('Cambio hecho ✓');
+    trasGuardar(b, '#/lugar/' + b.lugar_id);
+  }),
+
   'nuevo-lugar': async () => { if (await crearLugar()) pintar(); },
   'renombrar-lugar': async el => {
     const u = ubicacion(el.dataset.id);
@@ -1404,7 +1544,7 @@ const acciones = {
     try {
       await backend.borrar('ubicaciones', u.id);
       estado.ubicaciones = estado.ubicaciones.filter(x => x.id !== u.id);
-      estado.piezas.forEach(p => { if (p.ubicacion_id === u.id) p.ubicacion_id = null; });
+      estado.piezas.forEach(p => { if (p.ubicacion_id === u.id) p.ubicacion_id = null; if (p.ubicacion_anterior_id === u.id) p.ubicacion_anterior_id = null; });
       retroceder();
     } catch (e) { fallo(e); }
   },
@@ -1483,6 +1623,12 @@ document.addEventListener('change', async e => {
     if (u) b.ubicacion_id = u.id;   // si cancela, se queda el que tenía
     t.innerHTML = opcionesLugar(b.ubicacion_id);
     t.value = b.ubicacion_id;
+  }
+  if (t.id === 'f-destino' && t.value === '__nuevo') {
+    const b = borrador, u = await crearLugar();
+    if (u) b.destino = u.id;
+    t.innerHTML = opcionesDestino();
+    t.value = b.destino;
   }
   if (t.id === 'f-vajilla' && t.value === '__nuevo') {
     const b = borrador, v = await crearVajilla();
